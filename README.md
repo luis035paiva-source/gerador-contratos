@@ -4,6 +4,10 @@ App web para gerar contratos de prestação de serviços de Story Maker em PDF a
 partir de um formulário. Os dados dos contratados (Luis e Raiany) já vêm
 preenchidos; basta informar os dados do cliente, do evento e dos valores.
 
+Feito para uso no celular: abas **Formulário / Contrato**, barra fixa com o
+botão **Gerar PDF**, seções recolhíveis numeradas e campos com toque grande.
+Em telas largas o formulário e o contrato aparecem lado a lado.
+
 ## Como usar
 
 1. Abra o app: **https://luis035paiva-source.github.io/gerador-contratos/**
