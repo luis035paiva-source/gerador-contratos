@@ -24,7 +24,7 @@ body {
   -webkit-text-size-adjust: 100%;
 }
 
-.so-desktop { display: none; }
+.so-desktop { display: none !important; }
 
 /* ------------------------------------------------------------------ topo */
 .topo {
@@ -352,7 +352,7 @@ body[data-aba="previa"] .aba[data-aba="previa"] {
 
 @media (min-width: 1000px) {
   body { font-size: 14px; }
-  .so-desktop { display: flex; }
+  .so-desktop { display: flex !important; }
   .so-mobile { display: none !important; }
 
   .layout {
