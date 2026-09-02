@@ -9,8 +9,8 @@
 // Tipos de bloco devolvidos:
 //   { t: 'titulo' | 'secao' | 'rotulo' | 'p' | 'espaco' | 'assinatura' }
 
-import { numeroPorExtenso, moedaComExtenso, formatarMoeda, dataPorExtenso, dataCurta, numComExtenso, formatarHora } from './extenso.js';
-import { situacoes, formatarPct } from './regras.js';
+import { numeroPorExtenso, moedaComExtenso, formatarMoeda, dataPorExtenso, dataCurta, numComExtenso, formatarHora } from './extenso.js?v=2';
+import { situacoes, formatarPct } from './regras.js?v=2';
 
 const ROMANOS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X',
   'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX'];

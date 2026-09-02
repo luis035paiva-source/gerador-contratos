@@ -1,10 +1,10 @@
 // Lógica do formulário: pessoas dinâmicas, campos condicionais, observações
 // por cláusula, análise de casos-limite, persistência local e geração do PDF.
 
-import { montarContrato, cabecalhoPdf, nomeArquivo, listaClausulas } from './contrato.js';
-import { gerarPdf } from './pdf.js';
-import { formatarMoeda } from './extenso.js';
-import { analisar, NIVEIS } from './regras.js';
+import { montarContrato, cabecalhoPdf, nomeArquivo, listaClausulas } from './contrato.js?v=2';
+import { gerarPdf } from './pdf.js?v=2';
+import { formatarMoeda } from './extenso.js?v=2';
+import { analisar, NIVEIS } from './regras.js?v=2';
 
 const CHAVE = 'gerador-contratos:v2';
 

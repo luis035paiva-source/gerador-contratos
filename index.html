@@ -6,7 +6,7 @@
 <title>Gerador de Contratos — Story Maker</title>
 <meta name="description" content="Preencha o formulário e gere o contrato em PDF.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📄</text></svg>">
-<link rel="stylesheet" href="css/styles.css">
+<link rel="stylesheet" href="css/styles.css?v=2">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 </head>
 <body>
@@ -42,7 +42,7 @@
         </label>
       </div>
       <div class="checks">
-        <label class="check"><input type="checkbox" name="contratoADistancia"> Contrato fechado a distância (WhatsApp, e-mail, online) <span class="dica">inclui o direito de arrependimento de 7 dias (art. 49 do CDC)</span></label>
+        <label class="check"><input type="checkbox" name="contratoADistancia"><span class="conteudo">Contrato fechado a distância (WhatsApp, e-mail, online) <span class="dica">inclui o direito de arrependimento de 7 dias (art. 49 do CDC)</span></span></label>
       </div>
     </section>
 
@@ -91,11 +91,11 @@
         </label>
       </div>
       <div class="checks">
-        <label class="check"><input type="checkbox" name="incluiStories" checked> Stories em tempo real no Instagram do cliente</label>
-        <label class="check"><input type="checkbox" name="incluiDestaque" checked> Criação de Destaque exclusivo do evento</label>
-        <label class="check"><input type="checkbox" name="incluiDrive" checked> Entrega dos arquivos por Google Drive</label>
-        <label class="check"><input type="checkbox" name="exigeCredenciais" checked> O cliente vai fornecer senha/credenciais do Instagram</label>
-        <label class="check"><input type="checkbox" name="fornecerAlimentacao"> O cliente fornece alimentação e água durante a cobertura</label>
+        <label class="check"><input type="checkbox" name="incluiStories" checked><span class="conteudo">Stories em tempo real no Instagram do cliente</span></label>
+        <label class="check"><input type="checkbox" name="incluiDestaque" checked><span class="conteudo">Criação de Destaque exclusivo do evento</span></label>
+        <label class="check"><input type="checkbox" name="incluiDrive" checked><span class="conteudo">Entrega dos arquivos por Google Drive</span></label>
+        <label class="check"><input type="checkbox" name="exigeCredenciais" checked><span class="conteudo">O cliente vai fornecer senha/credenciais do Instagram</span></label>
+        <label class="check"><input type="checkbox" name="fornecerAlimentacao"><span class="conteudo">O cliente fornece alimentação e água durante a cobertura</span></label>
       </div>
       <div class="grid">
         <label class="col-2">Outros itens incluídos (opcional)
@@ -118,11 +118,11 @@
         </label>
       </div>
       <div class="checks">
-        <label class="check"><input type="checkbox" name="temEntrada" checked> Há valor de entrada / sinal</label>
-        <label class="check" data-depende="temEntrada"><input type="checkbox" name="entradaPaga" checked> A entrada <strong>já foi paga</strong> <span class="dica">se desmarcado, o contrato passa a cobrar a entrada com data limite</span></label>
-        <label class="check"><input type="checkbox" name="permiteHoraExtra" checked> Permitir horas extras cobradas à parte</label>
-        <label class="check"><input type="checkbox" name="despesasPorContaContratante" checked> Pedágio, hospedagem e taxas por conta do cliente (reembolso)</label>
-        <label class="check"><input type="checkbox" name="aplicarJurosMora"> Cobrar multa e juros em caso de atraso no pagamento</label>
+        <label class="check"><input type="checkbox" name="temEntrada" checked><span class="conteudo">Há valor de entrada / sinal</span></label>
+        <label class="check" data-depende="temEntrada"><input type="checkbox" name="entradaPaga" checked><span class="conteudo">A entrada <strong>já foi paga</strong> <span class="dica">se desmarcado, o contrato passa a cobrar a entrada com data limite</span></span></label>
+        <label class="check"><input type="checkbox" name="permiteHoraExtra" checked><span class="conteudo">Permitir horas extras cobradas à parte</span></label>
+        <label class="check"><input type="checkbox" name="despesasPorContaContratante" checked><span class="conteudo">Pedágio, hospedagem e taxas por conta do cliente (reembolso)</span></label>
+        <label class="check"><input type="checkbox" name="aplicarJurosMora"><span class="conteudo">Cobrar multa e juros em caso de atraso no pagamento</span></label>
       </div>
       <div class="grid">
         <label data-depende="temEntrada">Valor da entrada (R$)
@@ -161,11 +161,11 @@
     <section class="card">
       <h2>Cláusulas opcionais e prazos</h2>
       <div class="checks">
-        <label class="check"><input type="checkbox" name="permiteRemarcacao" checked> Permitir remarcação da data</label>
-        <label class="check"><input type="checkbox" name="incluiCancelamento" checked> Incluir cláusula de cancelamento pelo cliente <span class="dica">recomendado: sem ela, a devolução de valores fica em aberto</span></label>
-        <label class="check"><input type="checkbox" name="permiteSubstituicao" checked> Aceitar profissional substituto em caso de impedimento</label>
-        <label class="check"><input type="checkbox" name="autorizaPortfolio" checked> O cliente autoriza o uso das imagens em portfólio</label>
-        <label class="check"><input type="checkbox" name="incluiLgpd" checked> Incluir cláusula de proteção de dados (LGPD)</label>
+        <label class="check"><input type="checkbox" name="permiteRemarcacao" checked><span class="conteudo">Permitir remarcação da data</span></label>
+        <label class="check"><input type="checkbox" name="incluiCancelamento" checked><span class="conteudo">Incluir cláusula de cancelamento pelo cliente <span class="dica">recomendado: sem ela, a devolução de valores fica em aberto</span></span></label>
+        <label class="check"><input type="checkbox" name="permiteSubstituicao" checked><span class="conteudo">Aceitar profissional substituto em caso de impedimento</span></label>
+        <label class="check"><input type="checkbox" name="autorizaPortfolio" checked><span class="conteudo">O cliente autoriza o uso das imagens em portfólio</span></label>
+        <label class="check"><input type="checkbox" name="incluiLgpd" checked><span class="conteudo">Incluir cláusula de proteção de dados (LGPD)</span></label>
       </div>
       <div class="grid">
         <label data-depende="exigeCredenciais">Data de envio das credenciais
@@ -278,6 +278,6 @@
   </div>
 </template>
 
-<script type="module" src="js/app.js"></script>
+<script type="module" src="js/app.js?v=2"></script>
 </body>
 </html>
