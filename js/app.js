@@ -1,11 +1,12 @@
-// Lógica do formulário: pessoas dinâmicas, persistência local,
-// pré-visualização e geração do PDF.
+// Lógica do formulário: pessoas dinâmicas, campos condicionais, observações
+// por cláusula, análise de casos-limite, persistência local e geração do PDF.
 
-import { montarContrato, cabecalhoPdf, nomeArquivo } from './contrato.js';
+import { montarContrato, cabecalhoPdf, nomeArquivo, listaClausulas } from './contrato.js';
 import { gerarPdf } from './pdf.js';
 import { formatarMoeda } from './extenso.js';
+import { analisar, NIVEIS } from './regras.js';
 
-const CHAVE = 'gerador-contratos:v1';
+const CHAVE = 'gerador-contratos:v2';
 
 // Dados que praticamente nunca mudam: os prestadores do serviço.
 const CONTRATADOS_PADRAO = [
@@ -65,10 +66,16 @@ const EXEMPLO = {
 
 const form = document.getElementById('form');
 const previa = document.getElementById('previa');
+const painelAvisos = document.getElementById('avisos');
+const painelObs = document.getElementById('observacoes');
 const listas = {
   contratantes: document.getElementById('lista-contratantes'),
   contratados: document.getElementById('lista-contratados'),
 };
+
+// Observações por cláusula, guardadas por slug para sobreviverem quando uma
+// cláusula é desligada e religada.
+let observacoes = {};
 
 // ------------------------------------------------------------------ pessoas
 
@@ -86,9 +93,8 @@ function criarPessoa(tipo, dados) {
   });
 
   el.querySelector('[data-remover]').addEventListener('click', () => {
-    const lista = listas[tipo];
-    if (lista.querySelectorAll('.pessoa').length <= 1) {
-      el.querySelectorAll('input, select').forEach((i) => { if (i.type !== 'hidden') i.value = ''; });
+    if (listas[tipo].querySelectorAll('.pessoa').length <= 1) {
+      el.querySelectorAll('input, select').forEach((i) => { i.value = ''; });
     } else {
       el.remove();
     }
@@ -121,18 +127,26 @@ function lerPessoas(tipo) {
 
 function lerDados() {
   const d = {};
-  new FormData(form).forEach((v, k) => { d[k] = typeof v === 'string' ? v.trim() : v; });
+  [...form.elements].forEach((el) => {
+    if (!el.name) return;
+    d[el.name] = el.type === 'checkbox' ? el.checked : el.value.trim();
+  });
   d.contratantes = lerPessoas('contratantes');
   d.contratados = lerPessoas('contratados');
+  d.obs = Object.assign({}, observacoes);
   return d;
 }
 
 function aplicarDados(d) {
   Object.entries(d).forEach(([k, v]) => {
-    if (k === 'contratantes' || k === 'contratados') return;
+    if (k === 'contratantes' || k === 'contratados' || k === 'obs') return;
     const campo = form.elements[k];
-    if (campo) campo.value = v ?? '';
+    if (!campo) return;
+    if (campo.type === 'checkbox') campo.checked = Boolean(v);
+    else campo.value = v ?? '';
   });
+  observacoes = Object.assign({}, d.obs || {});
+
   listas.contratantes.innerHTML = '';
   listas.contratados.innerHTML = '';
   (d.contratantes && d.contratantes.length ? d.contratantes : [PESSOA_VAZIA])
@@ -152,6 +166,49 @@ function carregar() {
   } catch (e) { return null; }
 }
 
+// ------------------------------------------------------- campos condicionais
+
+// data-depende="campoA" ou "campoA:!campoB" — o campo só aparece quando todas
+// as condições são satisfeitas.
+function aplicarDependencias(d) {
+  form.querySelectorAll('[data-depende]').forEach((el) => {
+    const ok = el.dataset.depende.split(':').every((cond) => {
+      const negado = cond.startsWith('!');
+      const nome = negado ? cond.slice(1) : cond;
+      return negado ? !d[nome] : Boolean(d[nome]);
+    });
+    el.classList.toggle('oculto', !ok);
+  });
+}
+
+// --------------------------------------------------- observações por cláusula
+
+let slugsAtuais = '';
+
+function sincronizarObservacoes(d) {
+  const clausulas = listaClausulas(d);
+  const assinatura = clausulas.map((c) => c.slug).join('|');
+  if (assinatura === slugsAtuais) return;
+  slugsAtuais = assinatura;
+
+  painelObs.innerHTML = '';
+  clausulas.forEach((c) => {
+    const wrap = document.createElement('label');
+    wrap.className = 'obs-item';
+    wrap.innerHTML = `<span>Cláusula ${c.romano} — ${c.nome.toLowerCase()}</span>`;
+    const ta = document.createElement('textarea');
+    ta.rows = 2;
+    ta.placeholder = 'Observação adicional para esta cláusula (uma por linha)';
+    ta.value = observacoes[c.slug] || '';
+    ta.addEventListener('input', () => {
+      observacoes[c.slug] = ta.value;
+      atualizar();
+    });
+    wrap.appendChild(ta);
+    painelObs.appendChild(wrap);
+  });
+}
+
 // ------------------------------------------------------------ pré-visualização
 
 function escapar(s) {
@@ -163,7 +220,7 @@ function comNegrito(s) {
 }
 
 function renderizarPrevia(blocos) {
-  const html = blocos.map((b) => {
+  previa.innerHTML = blocos.map((b) => {
     switch (b.t) {
       case 'titulo': return `<div class="pv-titulo">${comNegrito(b.x)}</div>`;
       case 'secao': return `<div class="pv-secao">${comNegrito(b.x)}</div>`;
@@ -175,7 +232,22 @@ function renderizarPrevia(blocos) {
       default: return '';
     }
   }).join('');
-  previa.innerHTML = html;
+}
+
+const ROTULO_NIVEL = { erro: 'Corrigir', atencao: 'Atenção', info: 'Ajuste automático' };
+
+function renderizarAvisos(avisos) {
+  if (!avisos.length) {
+    painelAvisos.innerHTML = '<div class="aviso-ok">Nenhum problema encontrado nos dados informados.</div>';
+    return;
+  }
+  const erros = avisos.filter((a) => a.nivel === NIVEIS.erro).length;
+  const resumo = `${avisos.length} ponto(s) verificado(s)${erros ? ` — ${erros} exige(m) correção` : ''}`;
+  painelAvisos.innerHTML = `
+    <details class="avisos-box${erros ? ' com-erro' : ''}" ${erros ? 'open' : ''}>
+      <summary>${resumo}</summary>
+      <ul>${avisos.map((a) => `<li class="nivel-${a.nivel}"><strong>${ROTULO_NIVEL[a.nivel]}:</strong> ${escapar(a.texto)}</li>`).join('')}</ul>
+    </details>`;
 }
 
 let ultimosDados = null;
@@ -183,9 +255,13 @@ let ultimosDados = null;
 function atualizar() {
   const d = lerDados();
   ultimosDados = d;
-  const saldo = Number(d.valorTotal || 0) - Number(d.entrada || 0);
-  document.getElementById('saldo').value = formatarMoeda(saldo);
+  aplicarDependencias(d);
+  sincronizarObservacoes(d);
+  const total = Number(d.valorTotal || 0);
+  const entrada = d.temEntrada ? Number(d.entrada || 0) : 0;
+  document.getElementById('saldo').value = formatarMoeda(Math.max(total - entrada, 0));
   renderizarPrevia(montarContrato(d));
+  renderizarAvisos(analisar(d));
   salvar(d);
 }
 
@@ -193,10 +269,11 @@ function atualizar() {
 
 function gerar() {
   const d = ultimosDados || lerDados();
-  const contratantes = (d.contratantes || []).filter((p) => p.nome);
-  if (!contratantes.length) {
-    alert('Preencha ao menos o nome de um contratante antes de gerar o PDF.');
-    return;
+  const avisos = analisar(d);
+  const erros = avisos.filter((a) => a.nivel === NIVEIS.erro);
+  if (erros.length) {
+    const lista = erros.map((a) => '• ' + a.texto).join('\n');
+    if (!confirm(`Há pontos que precisam de correção:\n\n${lista}\n\nGerar o PDF mesmo assim?`)) return;
   }
   const doc = gerarPdf(montarContrato(d), { cabecalho: cabecalhoPdf(d) });
   doc.save(nomeArquivo(d));
@@ -220,14 +297,14 @@ document.getElementById('btn-pdf-2').addEventListener('click', gerar);
 
 document.getElementById('btn-exemplo').addEventListener('click', () => {
   const atuais = lerPessoas('contratados').filter((p) => p.nome);
-  aplicarDados(Object.assign({}, lerDados(), EXEMPLO, { contratados: atuais.length ? atuais : CONTRATADOS_PADRAO }));
+  aplicarDados(Object.assign({}, lerDados(), EXEMPLO, {
+    contratados: atuais.length ? atuais : CONTRATADOS_PADRAO,
+  }));
   atualizar();
 });
 
 document.getElementById('btn-limpar').addEventListener('click', () => {
   if (!confirm('Limpar todos os dados preenchidos? Os contratados padrão são mantidos.')) return;
-  const padroes = {};
-  new FormData(form).forEach((v, k) => { padroes[k] = ''; });
   localStorage.removeItem(CHAVE);
   location.reload();
 });
