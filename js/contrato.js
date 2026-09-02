@@ -151,7 +151,7 @@ export function estruturaContrato(d) {
 
   // Caso-limite: entrada acima de 30% do total é tratada como sinal (arras).
   if (S.entradaAlta && !S.pagamentoIntegral) {
-    cValor.itens.push(`O valor pago a título de entrada corresponde a ${b(formatarPct(S.percentualEntrada))} do preço total e tem natureza de sinal (arras confirmatórias), nos termos dos arts. 417 a 420 do Código Civil. Se a desistência partir ${A.de}, o sinal será retido ${C.por} a título de perdas e danos; se partir ${C.de}, sem motivo de força maior e sem substituição aceita, o sinal será devolvido em dobro.`);
+    cValor.itens.push(`${d.entradaPaga ? 'O valor pago a título de entrada' : 'O valor da entrada'} corresponde a ${b(formatarPct(S.percentualEntrada))} do preço total e tem natureza de sinal (arras confirmatórias), nos termos dos arts. 417 a 420 do Código Civil. Se a desistência partir ${A.de}, o sinal será retido ${C.por} a título de perdas e danos; se partir ${C.de}, sem motivo de força maior e sem substituição aceita, o sinal será devolvido em dobro.`);
   }
   if (S.pagamentoIntegral) {
     cValor.itens.push(`Em caso de cancelamento, os valores já pagos serão devolvidos na forma da cláusula de cancelamento e da cláusula de força maior deste contrato.`);
