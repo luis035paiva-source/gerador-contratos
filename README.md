@@ -19,6 +19,21 @@ para fechar e voltar depois.
 ## Recursos
 
 - Contratantes e contratados dinâmicos (adicionar/remover pessoas).
+- Checkboxes para eliminar ambiguidade: "a entrada já foi paga?", "o cliente
+  autoriza portfólio?", "há horas extras?", "contrato fechado a distância?" etc.
+  O que é desmarcado sai do contrato e a numeração das cláusulas se recalcula.
+- Verificação automática dos dados, com três níveis (corrigir / atenção /
+  ajuste automático): CPF com dígito verificador, datas incoerentes, entrada
+  maior que o total, hora extra sem valor, retenção possivelmente abusiva.
+- Cláusulas que entram sozinhas conforme o caso:
+  - entrada acima de 30% do total → tratada como sinal/arras (arts. 417 a 420
+    do Código Civil), com regra de devolução em dobro;
+  - pagamento integral antecipado → substitui a cláusula de saldo;
+  - contrato fechado a distância → arrependimento em 7 dias (art. 49 do CDC);
+  - parte menor de 18 anos → assistência do responsável legal (art. 4º do
+    Código Civil) e linha de assinatura extra;
+  - cancelamento, LGPD, multa e juros de mora, quando marcados.
+- Campo de observação para cada cláusula: cada linha vira um item numerado.
 - Concordância automática de gênero e plural no texto (CONTRATANTE /
   CONTRATANTES, CONTRATADO / CONTRATADA...).
 - Valores e datas escritos por extenso automaticamente
