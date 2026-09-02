@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gerador de Contratos — Story Maker</title>
+<meta name="description" content="Preencha o formulário e gere o contrato em PDF.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📄</text></svg>">
+<link rel="stylesheet" href="css/styles.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body>
+
+<header class="topo">
+  <div class="topo-inner">
+    <div>
+      <h1>Gerador de Contratos</h1>
+      <p class="sub">Preencha os dados e gere o contrato em PDF.</p>
+    </div>
+    <div class="acoes-topo">
+      <button type="button" id="btn-exemplo" class="btn btn-ghost">Carregar exemplo</button>
+      <button type="button" id="btn-limpar" class="btn btn-ghost">Limpar tudo</button>
+      <button type="button" id="btn-pdf" class="btn btn-primario">Gerar PDF</button>
+    </div>
+  </div>
+</header>
+
+<main class="layout">
+  <form id="form" class="painel" autocomplete="off">
+
+    <section class="card">
+      <h2>Dados do contrato</h2>
+      <div class="grid">
+        <label class="col-2">Título do contrato
+          <input name="titulo" value="Contrato de Prestação de Serviços de Story Maker para Casamento">
+        </label>
+        <label>Serviço prestado
+          <input name="servico" value="Story Maker">
+        </label>
+        <label>Complemento do objeto
+          <input name="eventoDescricao" value="no casamento" placeholder="ex.: no casamento, no aniversário de 15 anos">
+        </label>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Contratante(s)</h2>
+        <button type="button" class="btn btn-pequeno" data-add="contratantes">+ Adicionar pessoa</button>
+      </div>
+      <div id="lista-contratantes" class="lista-pessoas"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Contratado(s) <span class="tag">dados fixos</span></h2>
+        <button type="button" class="btn btn-pequeno" data-add="contratados">+ Adicionar pessoa</button>
+      </div>
+      <div id="lista-contratados" class="lista-pessoas"></div>
+      <div class="grid">
+        <label class="col-2">E-mail principal dos contratados
+          <input name="emailPrincipalContratados" value="luis035paiva@gmail.com">
+        </label>
+      </div>
+      <p class="aviso">Preencha os CPFs uma única vez: eles ficam salvos apenas neste navegador e não são enviados para lugar nenhum.</p>
+    </section>
+
+    <section class="card">
+      <h2>Evento</h2>
+      <div class="grid">
+        <label>Data do evento
+          <input type="date" name="dataEvento">
+        </label>
+        <label>Horas totais de cobertura
+          <input type="number" name="horasTotais" min="1" step="1" value="6">
+        </label>
+        <label>Hora de início
+          <input type="time" name="horaInicio" value="10:00">
+        </label>
+        <label>Hora de término
+          <input type="time" name="horaFim" value="16:00">
+        </label>
+        <label>Local da cerimônia
+          <input name="localCerimonia" placeholder="ex.: na Igreja Jardim Botânico">
+        </label>
+        <label>Local da festa
+          <input name="localFesta" placeholder="ex.: na Chácara Paraíso">
+        </label>
+        <label class="col-2">O que está incluído
+          <textarea name="inclusos" rows="3">stories em tempo real no Instagram da CONTRATANTE; criação de um Destaque exclusivo do casamento; e disponibilização, por Google Drive, de todo o conteúdo gravado durante a cobertura</textarea>
+        </label>
+        <label class="col-2">O que NÃO está incluído
+          <textarea name="naoInclusos" rows="2">fotografia profissional, filmagem cinematográfica, transmissão ao vivo, drone, fornecimento de internet ou gerenciamento permanente de redes sociais</textarea>
+        </label>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Valores e pagamento</h2>
+      <div class="grid">
+        <label>Valor total (R$)
+          <input type="number" name="valorTotal" step="0.01" min="0" value="660">
+        </label>
+        <label>Entrada já paga (R$)
+          <input type="number" name="entrada" step="0.01" min="0" value="200">
+        </label>
+        <label>Forma de pagamento da entrada
+          <input name="formaEntrada" value="PIX">
+        </label>
+        <label>Saldo restante
+          <input id="saldo" readonly class="calculado">
+        </label>
+        <label>Data limite do saldo
+          <input type="date" name="dataSaldo">
+        </label>
+        <label>Valor da hora extra (R$)
+          <input type="number" name="valorHoraExtra" step="0.01" min="0" value="80">
+        </label>
+        <label class="col-2">Composição do valor (opcional)
+          <input name="composicaoValor" placeholder="ex.: 5 (cinco) horas de cobertura no valor de R$ 580,00 e 1 (uma) hora adicional por R$ 80,00">
+        </label>
+        <label class="col-2">Condição junto ao pagamento do saldo (opcional)
+          <input name="condicaoSaldo" value="juntamente com o envio da senha e das credenciais de acesso ao Instagram">
+        </label>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Prazos e condições</h2>
+      <div class="grid">
+        <label>Data de envio das credenciais
+          <input type="date" name="dataCredenciais">
+        </label>
+        <label>Entrega do Drive (dias após o evento)
+          <input type="number" name="prazoEntrega" min="1" value="7">
+        </label>
+        <label>Disponibilidade do link (meses)
+          <input type="number" name="prazoArmazenamento" min="1" value="3">
+        </label>
+        <label>Reembolso de despesas (dias)
+          <input type="number" name="prazoReembolso" min="1" value="7">
+        </label>
+        <label>2ª remarcação (% do total)
+          <input type="number" name="percentualRemarcacao" min="0" max="100" value="30">
+        </label>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Assinatura e observações</h2>
+      <div class="grid">
+        <label>Cidade da assinatura
+          <input name="localAssinatura" placeholder="ex.: Pouso Alegre/MG">
+        </label>
+        <label>Data da assinatura
+          <input type="date" name="dataAssinatura">
+        </label>
+        <label class="col-2">Cláusulas extras (uma por linha, opcional)
+          <textarea name="observacoes" rows="3" placeholder="Cada linha vira um item numerado em uma cláusula final."></textarea>
+        </label>
+      </div>
+    </section>
+  </form>
+
+  <aside class="painel-previa">
+    <div class="previa-head">
+      <h2>Pré-visualização</h2>
+      <button type="button" id="btn-pdf-2" class="btn btn-primario">Gerar PDF</button>
+    </div>
+    <div id="previa" class="folha"></div>
+  </aside>
+</main>
+
+<template id="tpl-pessoa">
+  <div class="pessoa">
+    <div class="pessoa-head">
+      <strong class="pessoa-titulo"></strong>
+      <button type="button" class="btn btn-remover" data-remover>Remover</button>
+    </div>
+    <div class="grid">
+      <label class="col-2">Nome completo
+        <input data-campo="nome" placeholder="Nome completo">
+      </label>
+      <label>CPF
+        <input data-campo="cpf" placeholder="000.000.000-00" inputmode="numeric">
+      </label>
+      <label>Nacionalidade
+        <select data-campo="nacionalidade">
+          <option value="brasileira">brasileira</option>
+          <option value="brasileiro">brasileiro</option>
+          <option value="">(não informar)</option>
+        </select>
+      </label>
+      <label>Data de nascimento (opcional)
+        <input type="date" data-campo="nascimento">
+      </label>
+      <label>Telefone/WhatsApp
+        <input data-campo="telefone" placeholder="(35) 99999-9999">
+      </label>
+      <label class="col-2">E-mail
+        <input type="email" data-campo="email" placeholder="email@exemplo.com">
+      </label>
+      <label class="col-2 so-contratante">Endereço (rua/avenida)
+        <input data-campo="endereco" placeholder="Rua Exemplo">
+      </label>
+      <label class="so-contratante">Número
+        <input data-campo="numero" placeholder="161">
+      </label>
+      <label class="so-contratante">Bairro
+        <input data-campo="bairro" placeholder="Jardim Alvorada">
+      </label>
+      <label class="col-2 so-contratante">Cidade/UF (opcional)
+        <input data-campo="cidade" placeholder="Pouso Alegre/MG">
+      </label>
+      <label class="so-contratado">Assina como
+        <select data-campo="genero">
+          <option value="m">CONTRATADO</option>
+          <option value="f">CONTRATADA</option>
+        </select>
+      </label>
+    </div>
+  </div>
+</template>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
