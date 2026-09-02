@@ -1,10 +1,10 @@
 // Lógica do formulário: pessoas dinâmicas, campos condicionais, observações
 // por cláusula, análise de casos-limite, persistência local e geração do PDF.
 
-import { montarContrato, cabecalhoPdf, nomeArquivo, listaClausulas } from './contrato.js?v=2';
-import { gerarPdf } from './pdf.js?v=2';
-import { formatarMoeda } from './extenso.js?v=2';
-import { analisar, NIVEIS } from './regras.js?v=2';
+import { montarContrato, cabecalhoPdf, nomeArquivo, listaClausulas } from './contrato.js?v=3';
+import { gerarPdf } from './pdf.js?v=3';
+import { formatarMoeda, dataCurta } from './extenso.js?v=3';
+import { analisar, NIVEIS } from './regras.js?v=3';
 
 const CHAVE = 'gerador-contratos:v2';
 
@@ -250,6 +250,27 @@ function renderizarAvisos(avisos) {
     </details>`;
 }
 
+// Resumo curto ao lado do título de cada seção, para orientar no celular.
+function atualizarResumos(d, avisos) {
+  const cte = (d.contratantes || []).find((p) => p.nome);
+  const texto = (id, valor) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = valor || '';
+  };
+  texto('resumo-contratante', cte ? cte.nome : 'toque para preencher');
+  texto('resumo-evento', d.dataEvento ? dataCurta(d.dataEvento) : 'sem data');
+  const total = Number(d.valorTotal || 0);
+  texto('resumo-valores', total ? formatarMoeda(total) : 'sem valor');
+  texto('resumo-assinatura', d.localAssinatura || 'opcional');
+
+  const erros = avisos.filter((a) => a.nivel === NIVEIS.erro).length;
+  const badge = document.getElementById('badge');
+  if (badge) {
+    badge.textContent = erros || '';
+    badge.classList.toggle('visivel', erros > 0);
+  }
+}
+
 let ultimosDados = null;
 
 function atualizar() {
@@ -261,7 +282,9 @@ function atualizar() {
   const entrada = d.temEntrada ? Number(d.entrada || 0) : 0;
   document.getElementById('saldo').value = formatarMoeda(Math.max(total - entrada, 0));
   renderizarPrevia(montarContrato(d));
-  renderizarAvisos(analisar(d));
+  const avisos = analisar(d);
+  renderizarAvisos(avisos);
+  atualizarResumos(d, avisos);
   salvar(d);
 }
 
@@ -292,22 +315,37 @@ form.addEventListener('input', atualizar);
 form.addEventListener('change', atualizar);
 form.addEventListener('submit', (e) => { e.preventDefault(); gerar(); });
 
-document.getElementById('btn-pdf').addEventListener('click', gerar);
-document.getElementById('btn-pdf-2').addEventListener('click', gerar);
+['btn-pdf', 'btn-pdf-2', 'btn-pdf-mobile'].forEach((id) => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener('click', gerar);
+});
 
-document.getElementById('btn-exemplo').addEventListener('click', () => {
+// Abas do celular (formulário / contrato).
+document.querySelectorAll('.aba').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.body.dataset.aba = btn.dataset.aba;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+});
+
+function carregarExemplo() {
   const atuais = lerPessoas('contratados').filter((p) => p.nome);
   aplicarDados(Object.assign({}, lerDados(), EXEMPLO, {
     contratados: atuais.length ? atuais : CONTRATADOS_PADRAO,
   }));
   atualizar();
-});
+}
 
-document.getElementById('btn-limpar').addEventListener('click', () => {
+function limparTudo() {
   if (!confirm('Limpar todos os dados preenchidos? Os contratados padrão são mantidos.')) return;
   localStorage.removeItem(CHAVE);
   location.reload();
-});
+}
+
+document.getElementById('btn-exemplo').addEventListener('click', carregarExemplo);
+document.getElementById('btn-limpar').addEventListener('click', limparTudo);
+document.querySelectorAll('[data-acao="exemplo"]').forEach((b) => b.addEventListener('click', carregarExemplo));
+document.querySelectorAll('[data-acao="limpar"]').forEach((b) => b.addEventListener('click', limparTudo));
 
 // ------------------------------------------------------------------- início
 
