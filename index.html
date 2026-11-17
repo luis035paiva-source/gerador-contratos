@@ -3,117 +3,484 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1f6feb">
+<meta name="theme-color" content="#0f4c81">
 <title>Gerador de Contratos — Story Maker</title>
-<meta name="description" content="Preencha o formulário e gere o contrato em PDF.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📄</text></svg>">
-<link rel="stylesheet" href="css/styles.css?v=3">
+<meta name="description" content="Crie contratos personalizados de Story Maker passo a passo e baixe em PDF A4.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f4c81' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><polyline points='14 2 14 8 20 8'/><line x1='16' y1='13' x2='8' y2='13'/><line x1='16' y1='17' x2='8' y2='17'/></svg>">
+<link rel="stylesheet" href="css/styles.css?v=4">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 </head>
-<body data-aba="form">
+<body data-aba="form" data-modo="guiado">
 
 <header class="topo">
   <div class="topo-inner">
     <div class="marca">
-      <h1>Gerador de Contratos</h1>
-      <p class="sub">Preencha, confira os avisos e gere o PDF.</p>
+      <div class="marca-icone" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <path d="M9 15l2 2 4-4"/>
+        </svg>
+      </div>
+      <div>
+        <div class="marca-linha">
+          <h1>Gerador de Contratos</h1>
+          <span class="tag-modalidade" id="tag-modalidade-topo">Casamento Completo</span>
+        </div>
+        <p class="sub">Siga as 6 etapas guiadas, confira o documento ao vivo e gere o PDF A4.</p>
+      </div>
     </div>
-    <div class="acoes-topo so-desktop">
-      <button type="button" id="btn-exemplo" class="btn">Carregar exemplo</button>
-      <button type="button" id="btn-limpar" class="btn">Limpar tudo</button>
-      <button type="button" id="btn-pdf" class="btn btn-primario">Gerar PDF</button>
+
+    <div class="acoes-topo">
+      <button type="button" id="btn-modo-visao" class="btn btn-fantasma" title="Alternar entre passo a passo guiado e lista única">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="1"/><rect x="3" y="14" width="18" height="6" rx="1"/></svg>
+        <span id="rotulo-modo-visao">Ver todas as etapas</span>
+      </button>
+      <button type="button" id="btn-exemplo" class="btn so-desktop">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+        Carregar exemplo
+      </button>
+      <button type="button" id="btn-limpar" class="btn so-desktop">Limpar</button>
+      <button type="button" id="btn-zap-topo" class="btn so-desktop" title="Copiar resumo formatado para enviar no WhatsApp">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span id="txt-zap-topo">Copiar resumo</span>
+      </button>
+      <button type="button" id="btn-pdf" class="btn btn-primario so-desktop">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Gerar PDF
+      </button>
     </div>
   </div>
+
+  <!-- Barra de progresso Step-by-Step -->
+  <nav class="stepper-wrap" aria-label="Etapas do contrato">
+    <div class="stepper" id="stepper">
+      <button type="button" class="step-item ativo" data-ir-passo="1">
+        <span class="step-num" data-indicador-passo="1">1</span>
+        <span class="step-info">
+          <span class="step-titulo">Tipo de Contrato</span>
+          <span class="step-resumo" id="resumo-modalidade">Casamento Completo</span>
+        </span>
+      </button>
+      <button type="button" class="step-item" data-ir-passo="2">
+        <span class="step-num" data-indicador-passo="2">2</span>
+        <span class="step-info">
+          <span class="step-titulo">Contratante</span>
+          <span class="step-resumo" id="resumo-contratante">Preencher cliente</span>
+        </span>
+      </button>
+      <button type="button" class="step-item" data-ir-passo="3">
+        <span class="step-num" data-indicador-passo="3">3</span>
+        <span class="step-info">
+          <span class="step-titulo">Evento e Escopo</span>
+          <span class="step-resumo" id="resumo-evento">Data e locais</span>
+        </span>
+      </button>
+      <button type="button" class="step-item" data-ir-passo="4">
+        <span class="step-num" data-indicador-passo="4">4</span>
+        <span class="step-info">
+          <span class="step-titulo">Valores</span>
+          <span class="step-resumo" id="resumo-valores">R$ 660,00</span>
+        </span>
+      </button>
+      <button type="button" class="step-item" data-ir-passo="5">
+        <span class="step-num" data-indicador-passo="5">5</span>
+        <span class="step-info">
+          <span class="step-titulo">Regras e Prazos</span>
+          <span class="step-resumo" id="resumo-regras">Cláusulas ativas</span>
+        </span>
+      </button>
+      <button type="button" class="step-item" data-ir-passo="6">
+        <span class="step-num" data-indicador-passo="6">6</span>
+        <span class="step-info">
+          <span class="step-titulo">Revisão e PDF</span>
+          <span class="step-resumo" id="resumo-assinatura">Conferir e baixar</span>
+        </span>
+      </button>
+    </div>
+  </nav>
 </header>
 
 <main class="layout">
   <form id="form" class="painel" autocomplete="off">
 
-    <!-- 1 ------------------------------------------------------------ partes -->
-    <details class="card">
-      <summary><span class="passo">1</span> Contratante(s) <span class="resumo" id="resumo-contratante"></span></summary>
-      <div class="card-body">
-        <div id="lista-contratantes" class="lista-pessoas"></div>
-        <button type="button" class="btn btn-add" data-add="contratantes">+ Adicionar outra pessoa</button>
+    <!-- ======================================================================
+         ETAPA 1: TIPO DE CONTRATO (MODALIDADE)
+         ====================================================================== -->
+    <section class="etapa-card ativa" data-passo="1">
+      <div class="etapa-head">
+        <div class="etapa-titulo-bloco">
+          <h2>Escolha a modalidade do contrato</h2>
+          <p class="etapa-desc">Selecione o formato da cobertura. O gerador adapta automaticamente o título, a redação da Cláusula I (escopo e exclusões) e os campos de local das próximas etapas.</p>
+        </div>
       </div>
-    </details>
 
-    <!-- 2 ------------------------------------------------------------ evento -->
-    <details class="card">
-      <summary><span class="passo">2</span> Evento <span class="resumo" id="resumo-evento"></span></summary>
-      <div class="card-body">
+      <div class="etapa-body">
+        <input type="hidden" name="tipoContrato" value="casamento">
+
+        <div class="grade-modalidades" id="grade-modalidades" role="radiogroup" aria-label="Tipo de contrato">
+          <!-- 1. Casamento Completo -->
+          <button type="button" class="card-modalidade selecionada" data-modalidade="casamento" role="radio" aria-checked="true">
+            <div class="mod-topo">
+              <span class="mod-icone" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="12" r="5"/><circle cx="15" cy="12" r="5"/></svg>
+              </span>
+              <span class="mod-check" aria-hidden="true"></span>
+            </div>
+            <strong class="mod-nome">Casamento Completo</strong>
+            <span class="mod-resumo">Cerimônia + Festa/Recepção (com opção de incluir Making Of).</span>
+            <span class="mod-meta">Sugerido: 6h • Locais de cerimônia e festa</span>
+          </button>
+
+          <!-- 2. Só Making Of -->
+          <button type="button" class="card-modalidade" data-modalidade="making_of" role="radio" aria-checked="false">
+            <div class="mod-topo">
+              <span class="mod-icone" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+              </span>
+              <span class="mod-check" aria-hidden="true"></span>
+            </div>
+            <strong class="mod-nome">Só Making Of</strong>
+            <span class="mod-resumo">Cobertura exclusiva dos bastidores e preparação (noiva, noivo ou debutante).</span>
+            <span class="mod-meta">Sugerido: 3h • Sem cerimônia ou festa</span>
+          </button>
+
+          <!-- 3. Só Cerimônia -->
+          <button type="button" class="card-modalidade" data-modalidade="cerimonia" role="radio" aria-checked="false">
+            <div class="mod-topo">
+              <span class="mod-icone" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="M8 7h8"/><path d="M5 21h14"/><path d="M7 21v-8a5 5 0 0 1 10 0v8"/></svg>
+              </span>
+              <span class="mod-check" aria-hidden="true"></span>
+            </div>
+            <strong class="mod-nome">Só Cerimônia</strong>
+            <span class="mod-resumo">Cobertura restrita à cerimônia religiosa ou civil, votos e cumprimentos no local.</span>
+            <span class="mod-meta">Sugerido: 3h • Sem festa posterior</span>
+          </button>
+
+          <!-- 4. Festa / Evento Social -->
+          <button type="button" class="card-modalidade" data-modalidade="festa" role="radio" aria-checked="false">
+            <div class="mod-topo">
+              <span class="mod-icone" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 22h8"/><path d="M12 15v7"/><path d="M12 15a5 5 0 0 0 5-5c0-2-.5-4-2-8H9c-1.5 4-2 6-2 8a5 5 0 0 0 5 5Z"/></svg>
+              </span>
+              <span class="mod-check" aria-hidden="true"></span>
+            </div>
+            <strong class="mod-nome">Festa / Evento Social</strong>
+            <span class="mod-resumo">Aniversário, 15 anos, formatura, bodas ou recepção comemorativa.</span>
+            <span class="mod-meta">Sugerido: 5h • Recepção, brinde e pista</span>
+          </button>
+
+          <!-- 5. Evento Corporativo -->
+          <button type="button" class="card-modalidade" data-modalidade="corporativo" role="radio" aria-checked="false">
+            <div class="mod-topo">
+              <span class="mod-icone" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+              </span>
+              <span class="mod-check" aria-hidden="true"></span>
+            </div>
+            <strong class="mod-nome">Evento Corporativo</strong>
+            <span class="mod-resumo">Inaugurações, congressos, workshops, lançamentos e cobertura de marca.</span>
+            <span class="mod-meta">Sugerido: 4h • Suporte a CNPJ e marca</span>
+          </button>
+
+          <!-- 6. Personalizado -->
+          <button type="button" class="card-modalidade" data-modalidade="personalizado" role="radio" aria-checked="false">
+            <div class="mod-topo">
+              <span class="mod-icone" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+              </span>
+              <span class="mod-check" aria-hidden="true"></span>
+            </div>
+            <strong class="mod-nome">Personalizado</strong>
+            <span class="mod-resumo">Edite livremente o título do contrato, o tipo de serviço e qualquer combinação de locais.</span>
+            <span class="mod-meta">Flexível • Todos os campos abertos</span>
+          </button>
+        </div>
+
+        <!-- Resumo do que a modalidade ajusta + botão opcional de aplicar valores/horas sugeridos -->
+        <div class="box-orientacao" id="box-modalidade-info">
+          <div class="box-orientacao-texto">
+            <strong id="info-mod-titulo">Casamento Completo selecionado</strong>
+            <p id="info-mod-desc">Adapta o objeto para cerimônia e recepção, habilitando campos para os locais de cada etapa.</p>
+          </div>
+          <button type="button" class="btn btn-compacto" id="btn-aplicar-sugestao">
+            Aplicar carga horária e valor base desta modalidade
+          </button>
+        </div>
+
+        <details class="sub-painel" id="painel-titulo-custom">
+          <summary>Ajustar título ou nomenclatura do serviço (opcional)</summary>
+          <div class="sub-painel-body grid">
+            <label class="col-2">Título exibido no topo do contrato
+              <input name="titulo" value="Contrato de Prestação de Serviços de Story Maker para Casamento">
+            </label>
+            <label>Serviço prestado
+              <input name="servico" value="Story Maker">
+            </label>
+            <label>Complemento na Cláusula I
+              <input name="eventoDescricao" value="no casamento" placeholder="ex.: no casamento, na festa de 15 anos">
+            </label>
+          </div>
+        </details>
+      </div>
+
+      <footer class="etapa-rodape">
+        <span class="etapa-contador">Etapa 1 de 6</span>
+        <button type="button" class="btn btn-primario" data-avancar="2">
+          Próxima etapa: Contratante
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </footer>
+    </section>
+
+    <!-- ======================================================================
+         ETAPA 2: QUEM CONTRATA (CONTRATANTE)
+         ====================================================================== -->
+    <section class="etapa-card" data-passo="2">
+      <div class="etapa-head">
+        <div class="etapa-titulo-bloco">
+          <h2>Dados de quem está contratando</h2>
+          <p class="etapa-desc">Preencha os dados do cliente (pessoa física com CPF ou empresa com CNPJ). Você pode adicionar uma segunda pessoa caso o contrato seja assinado pelo casal.</p>
+        </div>
+      </div>
+
+      <div class="etapa-body">
+        <div id="lista-contratantes" class="lista-pessoas"></div>
+        <button type="button" class="btn btn-add" data-add="contratantes">
+          + Adicionar segundo contratante (ex.: noivo e noiva / sócio)
+        </button>
+      </div>
+
+      <footer class="etapa-rodape">
+        <button type="button" class="btn" data-voltar="1">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+          Etapa anterior
+        </button>
+        <span class="etapa-contador">Etapa 2 de 6</span>
+        <button type="button" class="btn btn-primario" data-avancar="3">
+          Próxima etapa: Evento e Escopo
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </footer>
+    </section>
+
+    <!-- ======================================================================
+         ETAPA 3: DADOS DO EVENTO, HORÁRIOS E ESCOPO
+         ====================================================================== -->
+    <section class="etapa-card" data-passo="3">
+      <div class="etapa-head">
+        <div class="etapa-titulo-bloco">
+          <h2>Data, horários, local e entregas</h2>
+          <p class="etapa-desc">Defina quando e onde acontecerá a cobertura. Ao ajustar o horário de início e término, a duração em horas é calculada automaticamente (inclusive quando a festa vira a meia-noite).</p>
+        </div>
+      </div>
+
+      <div class="etapa-body">
         <div class="grid">
           <label>Data do evento
-            <input type="date" name="dataEvento">
+            <input type="date" name="dataEvento" id="input-dataEvento">
           </label>
           <label>Horas de cobertura
-            <input type="number" name="horasTotais" min="1" step="0.5" value="6" inputmode="decimal">
+            <div class="input-com-acao">
+              <input type="number" name="horasTotais" id="input-horasTotais" min="0.5" step="0.5" value="6" inputmode="decimal">
+              <span class="pilula-calculo" id="pilula-duracao">6h</span>
+            </div>
           </label>
           <label>Hora de início
-            <input type="time" name="horaInicio" value="10:00">
+            <input type="time" name="horaInicio" id="input-horaInicio" value="10:00">
           </label>
           <label>Hora de término
-            <input type="time" name="horaFim" value="16:00">
-          </label>
-          <label class="col-2">Local da cerimônia
-            <input name="localCerimonia" placeholder="ex.: na Igreja Jardim Botânico">
-          </label>
-          <label class="col-2">Local da festa
-            <input name="localFesta" placeholder="ex.: na Chácara Paraíso">
+            <input type="time" name="horaFim" id="input-horaFim" value="16:00">
           </label>
         </div>
-        <div class="checks">
-          <label class="check"><input type="checkbox" name="incluiStories" checked><span class="conteudo">Stories em tempo real no Instagram do cliente</span></label>
-          <label class="check"><input type="checkbox" name="incluiDestaque" checked><span class="conteudo">Criação de Destaque exclusivo do evento</span></label>
-          <label class="check"><input type="checkbox" name="incluiDrive" checked><span class="conteudo">Entrega dos arquivos por Google Drive</span></label>
-          <label class="check"><input type="checkbox" name="exigeCredenciais" checked><span class="conteudo">O cliente vai fornecer senha do Instagram</span></label>
-          <label class="check"><input type="checkbox" name="fornecerAlimentacao"><span class="conteudo">O cliente fornece alimentação e água na cobertura</span></label>
+
+        <!-- Campos de local dinâmicos conforme o tipo de contrato -->
+        <div class="bloco-subsecao">
+          <h3 class="subsecao-titulo" id="titulo-locais-etapa3">Locais da cobertura</h3>
+          <div class="grid" id="grid-locais-modalidade">
+            <label class="col-2" data-visivel-mod="making_of">De quem é o Making Of?
+              <input name="detalheMakingOf" placeholder="ex.: da noiva, do noivo, da debutante">
+            </label>
+            <label class="col-2" data-visivel-mod="making_of,casamento,personalizado">
+              <span class="label-linha">
+                <span>Local do Making Of</span>
+                <span class="rotulo-opcional" id="tag-makingof-opc">(opcional no casamento)</span>
+              </span>
+              <input name="localMakingOf" placeholder="ex.: no Salão Studio Elegance / Hotel Grand">
+            </label>
+            <label class="col-2" data-visivel-mod="cerimonia,casamento,personalizado">Local da Cerimônia
+              <input name="localCerimonia" placeholder="ex.: na Igreja Matriz de Campos Gerais">
+            </label>
+            <label class="col-2" data-visivel-mod="festa">Qual é a ocasião ou festa comemorada?
+              <input name="detalheFesta" placeholder="ex.: aniversário de 15 anos, bodas de prata, formatura">
+            </label>
+            <label class="col-2" data-visivel-mod="festa,casamento,personalizado">Local da Festa / Recepção
+              <input name="localFesta" placeholder="ex.: no Espaço Villa Real / Chácara Paraíso">
+            </label>
+            <label class="col-2" data-visivel-mod="corporativo">Nome ou formato do Evento Corporativo
+              <input name="detalheCorp" placeholder="ex.: Inauguração da Loja X, Workshop de Liderança">
+            </label>
+            <label class="col-2" data-visivel-mod="corporativo,personalizado">Local do Evento Corporativo
+              <input name="localEventoCorp" placeholder="ex.: no Centro de Convenções / sede da empresa">
+            </label>
+          </div>
         </div>
-        <div class="grid">
-          <label class="col-2">Outros itens incluídos (opcional)
-            <input name="inclusosExtras" placeholder="ex.: 1 reels editado entregue em até 15 dias">
-          </label>
-          <label class="col-2">O que NÃO está incluído
-            <textarea name="naoInclusos" rows="3">fotografia profissional, filmagem cinematográfica, transmissão ao vivo, drone, fornecimento de internet ou gerenciamento permanente de redes sociais</textarea>
-          </label>
+
+        <div class="bloco-subsecao">
+          <h3 class="subsecao-titulo">O que está incluído na entrega</h3>
+          <div class="checks">
+            <label class="check">
+              <input type="checkbox" name="incluiStories" checked>
+              <span class="conteudo">
+                Publicação de Stories em tempo real no Instagram do cliente
+                <span class="dica">Postagem ágil dos melhores momentos durante o próprio evento.</span>
+              </span>
+            </label>
+            <label class="check">
+              <input type="checkbox" name="incluiDestaque" checked>
+              <span class="conteudo">
+                Criação de Destaque exclusivo do evento no perfil do cliente
+                <span class="dica">Deixa todos os stories salvos e organizados no perfil após o término.</span>
+              </span>
+            </label>
+            <label class="check">
+              <input type="checkbox" name="incluiDrive" checked>
+              <span class="conteudo">
+                Entrega de todos os vídeos gravados via link do Google Drive
+                <span class="dica">Permite que o cliente baixe todos os vídeos em qualidade original.</span>
+              </span>
+            </label>
+            <label class="check">
+              <input type="checkbox" name="exigeCredenciais" checked>
+              <span class="conteudo">
+                O cliente fornecerá login e senha do Instagram
+                <span class="dica">Ativa automaticamente a Cláusula de Sigilo e Segurança de Credenciais.</span>
+              </span>
+            </label>
+            <label class="check">
+              <input type="checkbox" name="fornecerAlimentacao">
+              <span class="conteudo">
+                O cliente fornecerá alimentação e água para a equipe durante a cobertura
+                <span class="dica">Recomendado para coberturas de 4 horas ou mais.</span>
+              </span>
+            </label>
+          </div>
+
+          <div class="grid margem-topo-12">
+            <label class="col-2">Entregáveis extras combinados (opcional)
+              <input name="inclusosExtras" placeholder="ex.: 1 vídeo Reels editado entregue em até 5 dias úteis">
+            </label>
+            <label class="col-2">
+              <span class="label-linha">
+                <span>O que NÃO está incluído (delimitação de escopo)</span>
+                <button type="button" class="btn-link" id="btn-restaurar-nao-inclusos">Usar padrão da modalidade</button>
+              </span>
+              <textarea name="naoInclusos" rows="2">fotografia profissional, filmagem cinematográfica tradicional, transmissão ao vivo, drone, fornecimento de internet ou gerenciamento permanente de redes sociais</textarea>
+            </label>
+          </div>
         </div>
       </div>
-    </details>
 
-    <!-- 3 ----------------------------------------------------------- valores -->
-    <details class="card">
-      <summary><span class="passo">3</span> Valores e pagamento <span class="resumo" id="resumo-valores"></span></summary>
-      <div class="card-body">
+      <footer class="etapa-rodape">
+        <button type="button" class="btn" data-voltar="2">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+          Etapa anterior
+        </button>
+        <span class="etapa-contador">Etapa 3 de 6</span>
+        <button type="button" class="btn btn-primario" data-avancar="4">
+          Próxima etapa: Valores e Pagamento
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </footer>
+    </section>
+
+    <!-- ======================================================================
+         ETAPA 4: VALORES E CONDIÇÕES DE PAGAMENTO
+         ====================================================================== -->
+    <section class="etapa-card" data-passo="4">
+      <div class="etapa-head">
+        <div class="etapa-titulo-bloco">
+          <h2>Valores, entrada e vencimentos</h2>
+          <p class="etapa-desc">Informe o valor total e como será feito o pagamento. O saldo restante e os valores por extenso são calculados sozinhos.</p>
+        </div>
+      </div>
+
+      <div class="etapa-body">
         <div class="grid">
-          <label>Valor total (R$)
+          <label>Valor total do contrato (R$)
             <input type="number" name="valorTotal" step="0.01" min="0" value="660" inputmode="decimal">
           </label>
-          <label data-depende="permiteHoraExtra">Hora extra (R$)
+          <label data-depende="permiteHoraExtra">Valor da hora extra (R$)
             <input type="number" name="valorHoraExtra" step="0.01" min="0" value="80" inputmode="decimal">
           </label>
         </div>
-        <div class="checks">
-          <label class="check"><input type="checkbox" name="temEntrada" checked><span class="conteudo">Há valor de entrada / sinal</span></label>
-          <label class="check" data-depende="temEntrada"><input type="checkbox" name="entradaPaga" checked><span class="conteudo">A entrada <strong>já foi paga</strong><span class="dica">Se desmarcar, o contrato passa a cobrar a entrada com data limite.</span></span></label>
-          <label class="check"><input type="checkbox" name="permiteHoraExtra" checked><span class="conteudo">Permitir horas extras cobradas à parte</span></label>
-          <label class="check"><input type="checkbox" name="despesasPorContaContratante" checked><span class="conteudo">Pedágio, hospedagem e taxas por conta do cliente</span></label>
-          <label class="check"><input type="checkbox" name="aplicarJurosMora"><span class="conteudo">Multa e juros em caso de atraso no pagamento</span></label>
+
+        <!-- Painel visual de proporção Entrada vs Saldo -->
+        <div class="painel-financeiro" id="painel-financeiro">
+          <div class="fin-col">
+            <span class="fin-rotulo">Entrada / Sinal</span>
+            <strong class="fin-valor" id="fin-entrada-txt">R$ 200,00 (30%)</strong>
+          </div>
+          <div class="fin-col">
+            <span class="fin-rotulo">Saldo Restante</span>
+            <strong class="fin-valor" id="fin-saldo-txt">R$ 460,00</strong>
+          </div>
+          <div class="fin-col fin-status">
+            <span class="fin-rotulo">Regime Jurídico da Entrada</span>
+            <span class="fin-badge" id="fin-regime-badge">Reserva simples (até 30%)</span>
+          </div>
         </div>
-        <div class="grid">
+
+        <div class="checks">
+          <label class="check">
+            <input type="checkbox" name="temEntrada" checked>
+            <span class="conteudo">Há pagamento de entrada / sinal para reservar a data</span>
+          </label>
+          <label class="check" data-depende="temEntrada">
+            <input type="checkbox" name="entradaPaga" checked>
+            <span class="conteudo">
+              A entrada <strong>já foi recebida</strong>
+              <span class="dica">Se desmarcar, o contrato estipulará uma data de vencimento para o cliente pagar a entrada.</span>
+            </span>
+          </label>
+          <label class="check">
+            <input type="checkbox" name="permiteHoraExtra" checked>
+            <span class="conteudo">Permitir contratação de horas extras caso o evento se estenda</span>
+          </label>
+          <label class="check">
+            <input type="checkbox" name="despesasPorContaContratante" checked>
+            <span class="conteudo">Pedágio, estacionamento, hospedagem e taxas do local por conta do cliente</span>
+          </label>
+          <label class="check">
+            <input type="checkbox" name="aplicarJurosMora">
+            <span class="conteudo">Incluir multa (2%) e juros de mora (1% a.m.) em caso de atraso no pagamento</span>
+          </label>
+        </div>
+
+        <div class="grid margem-topo-12">
           <label data-depende="temEntrada">Valor da entrada (R$)
             <input type="number" name="entrada" step="0.01" min="0" value="200" inputmode="decimal">
           </label>
           <label data-depende="temEntrada">Forma de pagamento
-            <input name="formaEntrada" value="PIX">
+            <input name="formaEntrada" value="PIX" placeholder="ex.: PIX, transferência, cartão">
           </label>
-          <label data-depende="temEntrada:!entradaPaga">Data limite da entrada
+          <label data-depende="temEntrada:!entradaPaga">Data limite para pagar a entrada
             <input type="date" name="dataEntrada">
           </label>
-          <label>Saldo restante
+          <label>Saldo a pagar
             <input id="saldo" readonly class="calculado" tabindex="-1">
           </label>
-          <label>Data limite do saldo
-            <input type="date" name="dataSaldo">
+          <label class="col-2">
+            <span class="label-linha">
+              <span>Data limite para quitação do saldo</span>
+              <span class="atalhos-data">
+                <button type="button" class="btn-link" data-atalho-saldo="1">1 dia antes do evento</button>
+                <button type="button" class="btn-link" data-atalho-saldo="7">7 dias antes</button>
+                <button type="button" class="btn-link" data-atalho-saldo="0">No dia do evento</button>
+              </span>
+            </span>
+            <input type="date" name="dataSaldo" id="input-dataSaldo">
           </label>
           <label data-depende="permiteHoraExtra">Prazo p/ pagar hora extra (dias)
             <input type="number" name="prazoHoraExtra" min="1" value="7" inputmode="numeric">
@@ -124,140 +491,259 @@
           <label data-depende="aplicarJurosMora">Juros de mora (% ao mês)
             <input type="number" name="jurosMora" min="0" step="0.5" value="1" inputmode="decimal">
           </label>
-          <label class="col-2">Composição do valor (opcional)
-            <input name="composicaoValor" placeholder="ex.: 5 horas por R$ 580,00 e 1 hora adicional por R$ 80,00">
+          <label class="col-2">Detalhamento da composição do valor (opcional)
+            <input name="composicaoValor" placeholder="ex.: 5 horas do pacote base por R$ 580,00 + 1 hora adicional por R$ 80,00">
           </label>
-          <label class="col-2">Condição junto ao saldo (opcional)
+          <label class="col-2">Condição vinculada ao pagamento do saldo (opcional)
             <input name="condicaoSaldo" value="juntamente com o envio da senha e das credenciais de acesso ao Instagram">
           </label>
         </div>
       </div>
-    </details>
 
-    <!-- 4 --------------------------------------------------- cláusulas e prazos -->
-    <details class="card">
-      <summary><span class="passo">4</span> Cláusulas e prazos <span class="resumo">opcional</span></summary>
-      <div class="card-body">
-        <div class="checks">
-          <label class="check"><input type="checkbox" name="permiteRemarcacao" checked><span class="conteudo">Permitir remarcação da data</span></label>
-          <label class="check"><input type="checkbox" name="incluiCancelamento" checked><span class="conteudo">Cláusula de cancelamento pelo cliente<span class="dica">Recomendado: sem ela, a devolução de valores fica em aberto.</span></span></label>
-          <label class="check"><input type="checkbox" name="permiteSubstituicao" checked><span class="conteudo">Aceitar profissional substituto se houver impedimento</span></label>
-          <label class="check"><input type="checkbox" name="autorizaPortfolio" checked><span class="conteudo">O cliente autoriza uso das imagens em portfólio</span></label>
-          <label class="check"><input type="checkbox" name="incluiLgpd" checked><span class="conteudo">Cláusula de proteção de dados (LGPD)</span></label>
-          <label class="check"><input type="checkbox" name="contratoADistancia"><span class="conteudo">Contrato fechado a distância (WhatsApp, e-mail)<span class="dica">Inclui o arrependimento de 7 dias (art. 49 do CDC).</span></span></label>
+      <footer class="etapa-rodape">
+        <button type="button" class="btn" data-voltar="3">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+          Etapa anterior
+        </button>
+        <span class="etapa-contador">Etapa 4 de 6</span>
+        <button type="button" class="btn btn-primario" data-avancar="5">
+          Próxima etapa: Regras e Prazos
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </footer>
+    </section>
+
+    <!-- ======================================================================
+         ETAPA 5: CLÁUSULAS DE PROTEÇÃO, PRAZOS E OBSERVAÇÕES
+         ====================================================================== -->
+    <section class="etapa-card" data-passo="5">
+      <div class="etapa-head">
+        <div class="etapa-titulo-bloco">
+          <h2>Cláusulas de proteção e prazos de entrega</h2>
+          <p class="etapa-desc">As opções recomendadas já vêm marcadas para proteger você e o cliente. Desmarque apenas o que não se aplicar a esta negociação.</p>
         </div>
-        <div class="grid">
-          <label data-depende="exigeCredenciais">Envio das credenciais
-            <input type="date" name="dataCredenciais">
+      </div>
+
+      <div class="etapa-body">
+        <div class="checks">
+          <label class="check">
+            <input type="checkbox" name="permiteRemarcacao" checked>
+            <span class="conteudo">
+              Permitir remarcação de data (1ª sem taxa mediante aviso prévio e agenda livre)
+            </span>
           </label>
-          <label data-depende="incluiDrive">Entrega do Drive (dias)
+          <label class="check">
+            <input type="checkbox" name="incluiCancelamento" checked>
+            <span class="conteudo">
+              Cláusula de rescisão e retenção em caso de cancelamento pelo cliente
+              <span class="dica">Altamente recomendado: define de forma transparente a compensação pela reserva da agenda.</span>
+            </span>
+          </label>
+          <label class="check">
+            <input type="checkbox" name="permiteSubstituicao" checked>
+            <span class="conteudo">
+              Permitir indicação de profissional substituto em caso de emergência médica ou força maior
+            </span>
+          </label>
+          <label class="check">
+            <input type="checkbox" name="autorizaPortfolio" checked>
+            <span class="conteudo">
+              O cliente autoriza o uso de trechos das imagens em portfólio e redes sociais dos contratados
+              <span class="dica">Se desmarcar, o contrato incluirá cláusula expressa de sigilo e não divulgação.</span>
+            </span>
+          </label>
+          <label class="check">
+            <input type="checkbox" name="incluiLgpd" checked>
+            <span class="conteudo">
+              Cláusula de Proteção de Dados Pessoais e Credenciais (LGPD — Lei 13.709/2018)
+            </span>
+          </label>
+          <label class="check">
+            <input type="checkbox" name="contratoADistancia">
+            <span class="conteudo">
+              Contrato fechado a distância (por WhatsApp ou e-mail)
+              <span class="dica">Inclui o direito de arrependimento em 7 dias corridos previsto no art. 49 do CDC.</span>
+            </span>
+          </label>
+        </div>
+
+        <div class="grid margem-topo-12">
+          <label data-depende="exigeCredenciais">
+            <span class="label-linha">
+              <span>Data p/ envio da senha do Instagram</span>
+              <button type="button" class="btn-link" id="btn-igualar-credenciais">Mesma data do saldo</button>
+            </span>
+            <input type="date" name="dataCredenciais" id="input-dataCredenciais">
+          </label>
+          <label data-depende="incluiDrive">Prazo de entrega do Drive (dias)
             <input type="number" name="prazoEntrega" min="1" value="7" inputmode="numeric">
           </label>
-          <label data-depende="incluiDrive">Link disponível (meses)
+          <label data-depende="incluiDrive">Validade do link do Drive (meses)
             <input type="number" name="prazoArmazenamento" min="1" value="3" inputmode="numeric">
           </label>
-          <label data-depende="despesasPorContaContratante">Reembolso de despesas (dias)
+          <label data-depende="despesasPorContaContratante">Prazo p/ reembolso de despesas (dias)
             <input type="number" name="prazoReembolso" min="1" value="7" inputmode="numeric">
           </label>
           <label data-depende="permiteRemarcacao">Antecedência p/ remarcar (dias)
             <input type="number" name="antecedenciaRemarcacao" min="1" value="30" inputmode="numeric">
           </label>
-          <label data-depende="permiteRemarcacao">2ª remarcação (% do total)
+          <label data-depende="permiteRemarcacao">Taxa na 2ª remarcação (% do total)
             <input type="number" name="percentualRemarcacao" min="0" max="100" value="30" inputmode="numeric">
           </label>
           <label data-depende="incluiCancelamento">Retenção no cancelamento (%)
             <input type="number" name="percentualRetencao" min="0" max="100" value="30" inputmode="numeric">
           </label>
-          <label data-depende="incluiCancelamento">Prazo de devolução (dias)
+          <label data-depende="incluiCancelamento">Prazo p/ devolver saldo excedente (dias)
             <input type="number" name="prazoDevolucao" min="1" value="30" inputmode="numeric">
           </label>
-          <label data-depende="autorizaPortfolio">Prazo p/ retirar conteúdo (dias)
+          <label data-depende="autorizaPortfolio">Prazo p/ remover vídeo do portfólio se pedido (dias)
             <input type="number" name="prazoRetirada" min="1" value="15" inputmode="numeric">
           </label>
         </div>
-      </div>
-    </details>
 
-    <!-- 5 -------------------------------------------------------- assinatura -->
-    <details class="card">
-      <summary><span class="passo">5</span> Assinatura <span class="resumo" id="resumo-assinatura"></span></summary>
-      <div class="card-body">
-        <div class="grid">
-          <label class="col-2">Cidade da assinatura
-            <input name="localAssinatura" placeholder="ex.: Pouso Alegre/MG">
-          </label>
-          <label class="col-2">Data da assinatura
-            <input type="date" name="dataAssinatura">
-          </label>
+        <details class="sub-painel margem-topo-14">
+          <summary>Adicionar observações específicas por cláusula (opcional)</summary>
+          <div class="sub-painel-body">
+            <p class="aviso">Cada linha digitada abaixo entra automaticamente como um item numerado extra ao final da cláusula correspondente.</p>
+            <div id="observacoes" class="observacoes"></div>
+          </div>
+        </details>
+      </div>
+
+      <footer class="etapa-rodape">
+        <button type="button" class="btn" data-voltar="4">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+          Etapa anterior
+        </button>
+        <span class="etapa-contador">Etapa 5 de 6</span>
+        <button type="button" class="btn btn-primario" data-avancar="6">
+          Próxima etapa: Revisão e PDF
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </footer>
+    </section>
+
+    <!-- ======================================================================
+         ETAPA 6: REVISÃO FINAL, ASSINATURA, CONTRATADOS E EXPORTAÇÃO PDF
+         ====================================================================== -->
+    <section class="etapa-card" data-passo="6">
+      <div class="etapa-head">
+        <div class="etapa-titulo-bloco">
+          <h2>Revisão final, assinatura e geração do PDF</h2>
+          <p class="etapa-desc">Confira o diagnóstico automático abaixo, defina o local e a data de assinatura e gere o contrato em PDF pronto para enviar ao cliente.</p>
         </div>
       </div>
-    </details>
 
-    <p class="divisor">Ajustes que raramente mudam</p>
-
-    <details class="card">
-      <summary><span class="passo passo-cinza">✎</span> Observações por cláusula</summary>
-      <div class="card-body">
-        <p class="aviso">Cada linha vira um item numerado no final da cláusula escolhida.</p>
-        <div id="observacoes" class="observacoes"></div>
-      </div>
-    </details>
-
-    <details class="card">
-      <summary><span class="passo passo-cinza">✎</span> Contratados (você e a Raiany)</summary>
-      <div class="card-body">
-        <div id="lista-contratados" class="lista-pessoas"></div>
-        <button type="button" class="btn btn-add" data-add="contratados">+ Adicionar contratado</button>
-        <div class="grid">
-          <label class="col-2">E-mail principal dos contratados
-            <input name="emailPrincipalContratados" value="luis035paiva@gmail.com">
-          </label>
+      <div class="etapa-body">
+        <!-- Diagnóstico interativo na própria etapa final -->
+        <div class="bloco-subsecao" style="margin-top:0">
+          <h3 class="subsecao-titulo">Diagnóstico de preenchimento e segurança jurídica</h3>
+          <div id="revisao-checklist" class="revisao-checklist"></div>
         </div>
-        <p class="aviso">Preencha os CPFs uma vez: ficam salvos só neste aparelho e não são enviados para lugar nenhum.</p>
-      </div>
-    </details>
 
-    <details class="card">
-      <summary><span class="passo passo-cinza">✎</span> Título e tipo de serviço</summary>
-      <div class="card-body">
-        <div class="grid">
-          <label class="col-2">Título do contrato
-            <input name="titulo" value="Contrato de Prestação de Serviços de Story Maker para Casamento">
-          </label>
-          <label class="col-2">Serviço prestado
-            <input name="servico" value="Story Maker">
-          </label>
-          <label class="col-2">Complemento do objeto
-            <input name="eventoDescricao" value="no casamento" placeholder="ex.: no casamento, no aniversário de 15 anos">
-          </label>
+        <!-- Local e data de assinatura -->
+        <div class="bloco-subsecao">
+          <h3 class="subsecao-titulo">Local e data de assinatura</h3>
+          <div class="grid">
+            <label class="col-2">
+              <span class="label-linha">
+                <span>Cidade e UF de assinatura</span>
+                <span class="atalhos-data">
+                  <button type="button" class="btn-link" data-cidade="Campos Gerais/MG">Campos Gerais/MG</button>
+                  <button type="button" class="btn-link" data-cidade="Pouso Alegre/MG">Pouso Alegre/MG</button>
+                  <button type="button" class="btn-link" data-cidade="Alfenas/MG">Alfenas/MG</button>
+                </span>
+              </span>
+              <input name="localAssinatura" id="input-localAssinatura" placeholder="ex.: Campos Gerais/MG">
+            </label>
+            <label class="col-2">
+              <span class="label-linha">
+                <span>Data da assinatura</span>
+                <button type="button" class="btn-link" id="btn-assinatura-hoje">Preencher com hoje</button>
+              </span>
+              <input type="date" name="dataAssinatura" id="input-dataAssinatura">
+            </label>
+          </div>
+        </div>
+
+        <!-- Dados fixos dos Contratados (Luis e Raiany) -->
+        <details class="sub-painel margem-topo-14" id="painel-contratados">
+          <summary>Dados dos profissionais contratados (Luis e Raiany)</summary>
+          <div class="sub-painel-body">
+            <p class="aviso">Estes dados ficam salvos no seu navegador. Preencha os CPFs uma única vez para que entrem automaticamente em todos os próximos contratos.</p>
+            <div id="lista-contratados" class="lista-pessoas"></div>
+            <button type="button" class="btn btn-add" data-add="contratados">+ Adicionar outro contratado</button>
+            <div class="grid margem-topo-12">
+              <label class="col-2">E-mail principal de contato dos contratados
+                <input name="emailPrincipalContratados" value="luis035paiva@gmail.com">
+              </label>
+            </div>
+          </div>
+        </details>
+
+        <!-- Bloco final de exportação -->
+        <div class="cta-final">
+          <div class="cta-final-info">
+            <strong id="cta-final-titulo">Tudo pronto para gerar o documento</strong>
+            <p id="cta-final-sub">O PDF será baixado em formato A4 paginado, com texto justificado e linhas de assinatura.</p>
+          </div>
+          <div class="cta-final-botoes">
+            <button type="button" id="btn-pdf-etapa6" class="btn btn-primario btn-grande">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              Baixar Contrato em PDF
+            </button>
+            <button type="button" id="btn-zap-etapa6" class="btn btn-grande">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span id="txt-zap-etapa6">Copiar resumo p/ WhatsApp</span>
+            </button>
+          </div>
         </div>
       </div>
-    </details>
 
-    <div class="acoes-form so-mobile">
-      <button type="button" class="btn" data-acao="exemplo">Carregar exemplo</button>
-      <button type="button" class="btn" data-acao="limpar">Limpar tudo</button>
-    </div>
+      <footer class="etapa-rodape">
+        <button type="button" class="btn" data-voltar="5">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+          Etapa anterior
+        </button>
+        <span class="etapa-contador">Etapa 6 de 6</span>
+        <div class="acoes-auxiliares">
+          <button type="button" class="btn" data-acao="exemplo">Carregar exemplo</button>
+          <button type="button" class="btn" data-acao="limpar">Limpar tudo</button>
+        </div>
+      </footer>
+    </section>
+
   </form>
 
-  <aside class="painel-previa">
+  <!-- ========================================================================
+       PAINEL DE PRÉ-VISUALIZAÇÃO EM TEMPO REAL (FOLHA A4)
+       ======================================================================== -->
+  <aside class="painel-previa" aria-label="Pré-visualização do contrato">
     <div class="previa-head">
-      <h2>Pré-visualização</h2>
-      <button type="button" id="btn-pdf-2" class="btn btn-primario so-desktop">Gerar PDF</button>
+      <div class="previa-head-esq">
+        <h2>Documento ao vivo</h2>
+        <span class="previa-meta" id="previa-meta">A4 • Atualizado em tempo real</span>
+      </div>
+      <div class="previa-head-acoes so-desktop">
+        <button type="button" id="btn-pdf-2" class="btn btn-primario">Baixar PDF</button>
+      </div>
     </div>
     <div id="avisos" class="avisos"></div>
     <div id="previa" class="folha"></div>
   </aside>
 </main>
 
-<nav class="barra-mobile so-mobile">
+<!-- Barra fixa inferior para celular -->
+<nav class="barra-mobile so-mobile" aria-label="Alternar visualização no celular">
   <button type="button" class="aba" data-aba="form">
-    <span class="aba-icone">📝</span> Formulário
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+    Passos
   </button>
   <button type="button" class="aba" data-aba="previa">
-    <span class="aba-icone">📄</span> Contrato <span id="badge" class="badge"></span>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+    Contrato <span id="badge" class="badge"></span>
   </button>
-  <button type="button" id="btn-pdf-mobile" class="btn btn-primario">Gerar PDF</button>
+  <button type="button" id="btn-pdf-mobile" class="btn btn-primario">Baixar PDF</button>
 </nav>
 
 <template id="tpl-pessoa">
@@ -267,41 +753,48 @@
       <button type="button" class="btn btn-remover" data-remover>Remover</button>
     </div>
     <div class="grid">
-      <label class="col-2">Nome completo
-        <input data-campo="nome" placeholder="Nome completo" autocapitalize="words">
+      <label class="col-2">Nome completo ou Razão Social
+        <input data-campo="nome" placeholder="Ex.: Maria Aparecida da Silva ou Empresa Eventos Ltda" autocapitalize="words">
       </label>
-      <label class="col-2">CPF
-        <input data-campo="cpf" placeholder="000.000.000-00" inputmode="numeric">
+      <label class="col-2">
+        <span class="label-linha">
+          <span>CPF ou CNPJ</span>
+          <span class="status-doc" data-status-cpf>Obrigatório p/ validade</span>
+        </span>
+        <input data-campo="cpf" placeholder="000.000.000-00 ou 00.000.000/0000-00" inputmode="numeric" maxlength="18">
       </label>
-      <label>Nacionalidade
+      <label class="col-2 so-contratante campo-representante oculto" data-bloco-representante>Representante legal que assina pela empresa (opcional)
+        <input data-campo="representante" placeholder="Ex.: João da Silva, sócio-administrador, CPF 000.000.000-00">
+      </label>
+      <label data-bloco-nacionalidade>Nacionalidade / Concordância
         <select data-campo="nacionalidade">
-          <option value="brasileira">brasileira</option>
-          <option value="brasileiro">brasileiro</option>
+          <option value="brasileira">brasileira (ela)</option>
+          <option value="brasileiro">brasileiro (ele)</option>
           <option value="">(não informar)</option>
         </select>
       </label>
-      <label>Nascimento (opcional)
+      <label data-bloco-nascimento>Nascimento (opcional)
         <input type="date" data-campo="nascimento">
       </label>
-      <label class="col-2">Telefone/WhatsApp
-        <input type="tel" data-campo="telefone" placeholder="(35) 99999-9999" inputmode="tel">
+      <label class="col-2">Telefone / WhatsApp
+        <input type="tel" data-campo="telefone" placeholder="(35) 99999-9999" inputmode="tel" maxlength="16">
       </label>
       <label class="col-2">E-mail
-        <input type="email" data-campo="email" placeholder="email@exemplo.com" inputmode="email" autocapitalize="off">
+        <input type="email" data-campo="email" placeholder="cliente@exemplo.com" inputmode="email" autocapitalize="off">
       </label>
-      <label class="col-2 so-contratante">Endereço (rua/avenida)
-        <input data-campo="endereco" placeholder="Rua Exemplo">
+      <label class="col-2 so-contratante">Endereço (rua, avenida ou praça)
+        <input data-campo="endereco" placeholder="Ex.: Rua das Flores">
       </label>
       <label class="so-contratante">Número
-        <input data-campo="numero" placeholder="161" inputmode="numeric">
+        <input data-campo="numero" placeholder="Ex.: 161">
       </label>
       <label class="so-contratante">Bairro
-        <input data-campo="bairro" placeholder="Jardim Alvorada">
+        <input data-campo="bairro" placeholder="Ex.: Centro">
       </label>
-      <label class="col-2 so-contratante">Cidade/UF (opcional)
-        <input data-campo="cidade" placeholder="Pouso Alegre/MG">
+      <label class="col-2 so-contratante">Cidade / UF
+        <input data-campo="cidade" placeholder="Ex.: Campos Gerais/MG">
       </label>
-      <label class="col-2 so-contratado">Assina como
+      <label class="col-2 so-contratado">Assina no contrato como
         <select data-campo="genero">
           <option value="m">CONTRATADO</option>
           <option value="f">CONTRATADA</option>
@@ -311,6 +804,6 @@
   </div>
 </template>
 
-<script type="module" src="js/app.js?v=3"></script>
+<script type="module" src="js/app.js?v=4"></script>
 </body>
 </html>

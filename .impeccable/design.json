@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-17T17:02:00-03:00",
+  "title": "Design System: Gerador de Contratos — Story Maker",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Editorial Legal Blue",
+        "canonical": "#0f4c81",
+        "tonalRamp": ["#061e35", "#0a3860", "#0f4c81", "#1d6cb0", "#4b91d1", "#85b8e8", "#c2ddf7", "#eef5fc"]
+      },
+      "surface-canvas": {
+        "role": "neutral",
+        "displayName": "Workspace Slate",
+        "canonical": "#eef1f5",
+        "tonalRamp": ["#121820", "#273240", "#3f4d5e", "#566577", "#8896a8", "#b6c3d4", "#d5dde7", "#eef1f5"]
+      }
+    },
+    "typographyMeta": {
+      "headline": { "displayName": "Step Headline", "purpose": "Cabeçalho principal das 6 etapas do assistente." },
+      "title": { "displayName": "Section & Modality Title", "purpose": "Nomes das modalidades de contrato e subtítulos de bloco." },
+      "body": { "displayName": "Operating Body", "purpose": "Descrições de etapa e textos de controle." },
+      "label": { "displayName": "Field Label", "purpose": "Rótulos persistentes de formulário e badges de status." }
+    },
+    "shadows": [],
+    "motion": [
+      { "name": "ease-out-expo", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Transição suave de 180ms ao avançar ou voltar entre etapas." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "560px" },
+      { "name": "md", "value": "720px" },
+      { "name": "lg", "value": "1040px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Action Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Botão principal para avançar etapas e baixar o PDF A4.",
+      "html": "<button class=\"ds-btn-primary\">Próxima etapa</button>",
+      "css": ".ds-btn-primary { background: #0f4c81; color: #ffffff; border: 1px solid #0f4c81; border-radius: 8px; padding: 9px 15px; font-size: 0.875rem; font-weight: 600; cursor: pointer; transition: background-color 150ms ease; } .ds-btn-primary:hover { background: #0a3860; border-color: #0a3860; } .ds-btn-primary:focus-visible { outline: 2px solid #0f4c81; outline-offset: 2px; }"
+    },
+    {
+      "name": "Modality Selection Card",
+      "kind": "card",
+      "refersTo": "card-step",
+      "description": "Cartão de escolha do tipo de contrato (Casamento, Making Of, Cerimônia, Festa, Corporativo).",
+      "html": "<button class=\"ds-card-mod\"><strong>Só Making Of</strong><span>Bastidores e preparação</span></button>",
+      "css": ".ds-card-mod { background: #eef5fc; border: 1px solid #0f4c81; border-radius: 12px; padding: 14px; text-align: left; display: flex; flex-direction: column; gap: 4px; color: #121820; cursor: pointer; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Editorial Notary Desk",
+    "overview": "A interface combina o modo Operate no assistente passo a passo em 6 etapas e o modo Read na folha de papel editorial A4 que reflete cada cláusula em tempo real.",
+    "keyCharacteristics": [
+      "Fluxo guiado Step-by-Step com barra de progresso interativa de 6 etapas e alternância instantânea para visão completa.",
+      "Cartões de modalidade com ícones vetoriais autorais de traço único (1.75px) e feedback imediato de escopo jurídico.",
+      "Números tabulares (tabular-nums) em toda a superfície para valores monetários, CPFs, CNPJs, datas e durações.",
+      "Separação estrutural por bordas de 1px e camadas tonais sem sombras decorativas."
+    ],
+    "rules": [
+      { "name": "The One Structural Accent Rule", "body": "O azul primário (#0f4c81) é reservado exclusivamente para indicar seleção ativa, progresso atual e a ação principal.", "section": "colors" },
+      { "name": "The Tabular Legal Numerals Rule", "body": "Todo valor em reais, porcentagem, CPF, CNPJ, telefone, horário e data utiliza font-variant-numeric: tabular-nums.", "section": "typography" },
+      { "name": "The Single-Elevation Rule", "body": "Nenhum cartão combina borda de 1px com box-shadow decorativo.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do exibir apenas os campos de local pertinentes à modalidade selecionada na Etapa 1.",
+      "Do oferecer atalhos de um clique para datas relativas ao evento e navegação direta dos avisos para o campo exato.",
+      "Do usar ícones vetoriais SVG com stroke-width 1.75 consistente em toda a interface."
+    ],
+    "donts": [
+      "Don't usar emojis ou glifos Unicode como ícones de interface.",
+      "Don't adicionar kickers/eyebrows acima dos títulos de etapa.",
+      "Don't aplicar border-left colorido grosso em alertas ou cartões."
+    ]
+  }
+}

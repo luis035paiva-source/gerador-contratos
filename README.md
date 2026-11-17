@@ -1,69 +1,48 @@
 # Gerador de Contratos — Story Maker
 
-App web para gerar contratos de prestação de serviços de Story Maker em PDF a
-partir de um formulário. Os dados dos contratados (Luis e Raiany) já vêm
-preenchidos; basta informar os dados do cliente, do evento e dos valores.
+Aplicação web para gerar contratos personalizados de prestação de serviços de **Story Maker** em PDF A4, construída com fluxo guiado **Step-by-Step (6 etapas)** para que qualquer pessoa preencha sem dúvidas no celular ou no computador.
 
-Feito para uso no celular: abas **Formulário / Contrato**, barra fixa com o
-botão **Gerar PDF**, seções recolhíveis numeradas e campos com toque grande.
-Em telas largas o formulário e o contrato aparecem lado a lado.
+Os dados dos profissionais contratados (Luis e Raiany) já vêm configurados; basta escolher a modalidade do evento, seguir os passos guiados e baixar o PDF paginado ou copiar o resumo pronto para o WhatsApp.
 
-## Como usar
+## Modalidades de Contrato Incluídas
 
-1. Abra o app: **https://luis035paiva-source.github.io/gerador-contratos/**
-2. Preencha os dados do contratante (é possível adicionar mais de uma pessoa).
-3. Ajuste evento, valores, prazos e, se quiser, cláusulas extras.
-4. Clique em **Gerar PDF**. O arquivo é baixado com o nome do cliente e a data
-   do evento.
+Na **Etapa 1**, você escolhe o tipo de cobertura e o contrato se adapta sozinho (título, cláusula de escopo, itens não inclusos e campos de local):
 
-O texto do contrato aparece em tempo real na pré-visualização ao lado do
-formulário. O que você digita fica salvo no navegador (localStorage), então dá
-para fechar e voltar depois.
+1. **Casamento Completo**: Cobertura de cerimônia e festa/recepção (com campo opcional para local de making of).
+2. **Só Making Of**: Cobertura exclusiva dos bastidores e preparação (noiva, noivo, debutante ou aniversariante), delimitando na Cláusula I que cerimônia e recepção não integram o escopo.
+3. **Só Cerimônia**: Cobertura exclusiva da cerimônia religiosa ou civil, votos e cumprimentos no local, ressalvando que não inclui making of nem festa posterior.
+4. **Festa / Evento Social**: Aniversários, 15 anos, formaturas, bodas e recepções sociais (suporta horários que atravessam a meia-noite, ex.: `20h00` às `01h00`).
+5. **Evento Corporativo**: Inaugurações, congressos, workshops, lançamentos e cobertura institucional de marca, com suporte completo a **CNPJ**, razão social e representante legal.
+6. **Personalizado**: Liberdade total para editar o título do contrato, a nomenclatura do serviço e todos os locais.
 
-## Recursos
+## Fluxo Guiado Step-by-Step (6 Etapas)
 
-- Contratantes e contratados dinâmicos (adicionar/remover pessoas).
-- Checkboxes para eliminar ambiguidade: "a entrada já foi paga?", "o cliente
-  autoriza portfólio?", "há horas extras?", "contrato fechado a distância?" etc.
-  O que é desmarcado sai do contrato e a numeração das cláusulas se recalcula.
-- Verificação automática dos dados, com três níveis (corrigir / atenção /
-  ajuste automático): CPF com dígito verificador, datas incoerentes, entrada
-  maior que o total, hora extra sem valor, retenção possivelmente abusiva.
-- Cláusulas que entram sozinhas conforme o caso:
-  - entrada acima de 30% do total → tratada como sinal/arras (arts. 417 a 420
-    do Código Civil), com regra de devolução em dobro;
-  - pagamento integral antecipado → substitui a cláusula de saldo;
-  - contrato fechado a distância → arrependimento em 7 dias (art. 49 do CDC);
-  - parte menor de 18 anos → assistência do responsável legal (art. 4º do
-    Código Civil) e linha de assinatura extra;
-  - cancelamento, LGPD, multa e juros de mora, quando marcados.
-- Campo de observação para cada cláusula: cada linha vira um item numerado.
-- Concordância automática de gênero e plural no texto (CONTRATANTE /
-  CONTRATANTES, CONTRATADO / CONTRATADA...).
-- Valores e datas escritos por extenso automaticamente
-  (`R$ 660,00 (seiscentos e sessenta reais)`, `10 de outubro de 2026`).
-- Saldo calculado a partir do valor total menos a entrada.
-- PDF em A4 com texto justificado, cabeçalho, numeração de páginas e linhas de
-  assinatura.
+1. **Tipo de Contrato**: Seleção visual da modalidade e opção de aplicar carga horária e valores sugeridos com um clique.
+2. **Contratante**: Dados do cliente (Pessoa Física com CPF ou Empresa com CNPJ), com máscara automática e validação de dígitos verificadores em tempo real.
+3. **Evento e Escopo**: Data, cálculo automático das horas de cobertura (incluindo eventos que viram a noite), locais específicos da modalidade e checklist de entregáveis.
+4. **Valores e Pagamento**: Painel de proporção financeira em tempo real (Entrada vs. Saldo), detecção automática de **Sinal/Arras** quando a entrada supera 30% (arts. 417 a 420 do Código Civil) e atalhos rápidos de vencimento (`1 dia antes do evento`, `7 dias antes`, `No dia do evento`).
+5. **Regras e Prazos**: Proteções jurídicas (remarcação, cancelamento, profissional substituto, portfólio, LGPD, direito de arrependimento CDC art. 49) e observações extras por cláusula.
+6. **Revisão e PDF**: Diagnóstico interativo com botões que levam direto ao campo pendente, atalhos de cidade/data de assinatura, **Download do PDF A4** e botão **Copiar resumo p/ WhatsApp**.
+
+> Prefere ver tudo em uma página só? Basta clicar em **"Ver todas as etapas"** no topo para alternar entre o modo passo a passo e a lista completa.
 
 ## Estrutura
 
+```text
+index.html              Assistente passo a passo (6 etapas) e pré-visualização A4
+css/styles.css          Design system Operate + Read (mobile-first e split-view desktop)
+js/app.js               Navegação step-by-step, máscaras, persistência e eventos
+js/contrato.js          Redação dinâmica por modalidade, cláusulas e resumo WhatsApp
+js/regras.js            Modalidades, validação CPF/CNPJ, virada de noite e auditoria
+js/pdf.js               Renderização do PDF A4 paginado com jsPDF
+js/extenso.js           Números, valores monetários e datas por extenso
+PRODUCT.md              Contexto de produto (Impeccable)
+DESIGN.md               Sistema de design e tokens (Impeccable)
 ```
-index.html        formulário e pré-visualização
-css/styles.css    estilos
-js/app.js         formulário, persistência e eventos
-js/contrato.js    texto do contrato (cláusulas e concordância)
-js/pdf.js         renderização do PDF (jsPDF)
-js/extenso.js     números, valores e datas por extenso
-```
-
-Tudo roda no navegador — nenhum dado é enviado para servidor algum.
 
 ## Rodando localmente
 
-Como o app usa módulos ES, abra por um servidor local:
-
 ```bash
 python -m http.server 8000
-# depois acesse http://localhost:8000
+# Acesse http://localhost:8000
 ```
