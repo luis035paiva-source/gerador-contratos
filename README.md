@@ -29,16 +29,26 @@ Na **Etapa 1**, você escolhe o tipo de cobertura e o contrato se adapta sozinho
 ## Estrutura
 
 ```text
-index.html              Assistente passo a passo (6 etapas) e pré-visualização A4
-css/styles.css          Design system Operate + Read (mobile-first e split-view desktop)
-js/app.js               Navegação step-by-step, máscaras, persistência e eventos
-js/contrato.js          Redação dinâmica por modalidade, cláusulas e resumo WhatsApp
-js/regras.js            Modalidades, validação CPF/CNPJ, virada de noite e auditoria
-js/pdf.js               Renderização do PDF A4 paginado com jsPDF
-js/extenso.js           Números, valores monetários e datas por extenso
-PRODUCT.md              Contexto de produto (Impeccable)
-DESIGN.md               Sistema de design e tokens (Impeccable)
+index.html                         Assistente passo a passo (6 etapas) e pré-visualização A4
+css/styles.css                     Design system Operate + Read (mobile-first e split-view desktop)
+js/app.js                          Navegação step-by-step, máscaras, persistência e eventos
+js/contrato.js                     Redação dinâmica por modalidade, cláusulas e resumo WhatsApp
+js/regras.js                       Modalidades, validação CPF/CNPJ, virada de noite e auditoria
+js/pdf.js                          Renderização do PDF A4 paginado com jsPDF
+js/extenso.js                      Números, valores monetários e datas por extenso
+js/planilha.js                     Integração com a planilha Serviços - Essencel (Google Sheets)
+apps-script/IntegracaoPlanilha.gs  Web App Google Apps Script para colar na planilha
+PRODUCT.md                         Contexto de produto (Impeccable)
+DESIGN.md                          Sistema de design e tokens (Impeccable)
 ```
+
+## Integração com Planilha (`Serviços - Essencel`)
+
+Na **Etapa 6 (Revisão e PDF)**, o painel **Integração com Planilha Essencel** conecta o gerador ao Google Sheets sem backend nem exposição de credenciais:
+
+1. Na planilha **Serviços - Essencel**, abra **Extensões → Apps Script**, cole `apps-script/IntegracaoPlanilha.gs` e implante como **App da Web** (*Executar como: Eu*, *Quem pode acessar: Qualquer pessoa*).
+2. Cole a URL `/exec` na Etapa 6 do gerador e clique em **Testar conexão**.
+3. Sempre que clicar em **Baixar Contrato em PDF** (ou **Registrar na Planilha**), o cliente, datas, horário, local, telefone, CPF/CNPJ, forma de pagamento, valor, entrada recebida, checkbox **Já Pagou?** e **Observação/Preferências** são lançados na aba `Serviços` preservando as fórmulas de `A Pagar` e `Status Pagamento`.
 
 ## Rodando localmente
 

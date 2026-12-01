@@ -7,7 +7,7 @@
 <title>Gerador de Contratos — Story Maker</title>
 <meta name="description" content="Crie contratos personalizados de Story Maker passo a passo e baixe em PDF A4.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f4c81' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><polyline points='14 2 14 8 20 8'/><line x1='16' y1='13' x2='8' y2='13'/><line x1='16' y1='17' x2='8' y2='17'/></svg>">
-<link rel="stylesheet" href="css/styles.css?v=4">
+<link rel="stylesheet" href="css/styles.css?v=6">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 </head>
 <body data-aba="form" data-modo="guiado">
@@ -681,6 +681,46 @@
           </div>
         </details>
 
+        <!-- Integração com Planilha Essencel (Google Sheets) -->
+        <details class="sub-painel margem-topo-14" id="painel-planilha">
+          <summary>
+            <span>Integração com Planilha Essencel (Google Sheets)</span>
+            <span class="planilha-badge" id="badge-planilha-cfg">Não configurada</span>
+          </summary>
+          <div class="sub-painel-body">
+            <p class="aviso">Ao baixar o PDF, o contrato é lançado automaticamente na aba <strong>Serviços</strong> (Cliente, Assinatura, Evento, Horário, Local, Telefone, CPF/CNPJ, Forma de Pagamento, Valor, Recebido, checkbox <em>Já Pagou?</em> e <em>Observação/Preferências</em>), mantendo todas as fórmulas da planilha intactas.</p>
+            <div class="checks">
+              <label class="check">
+                <input type="checkbox" id="input-planilha-auto" checked>
+                <span class="conteudo">
+                  Registrar automaticamente na planilha ao baixar o PDF
+                  <span class="dica">Se já existir linha com o mesmo cliente, CPF/CNPJ, data do evento e valor, ela será atualizada sem duplicar.</span>
+                </span>
+              </label>
+            </div>
+            <div class="grid margem-topo-12">
+              <label class="col-2">URL do Web App (Apps Script)
+                <input id="input-planilha-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" autocapitalize="off">
+              </label>
+              <label class="col-2">Chave de segurança (opcional)
+                <input id="input-planilha-chave" type="text" placeholder="Deixe vazio se não configurou no script" autocapitalize="off">
+              </label>
+            </div>
+            <div class="planilha-acoes">
+              <button type="button" id="btn-testar-planilha" class="btn btn-compacto">Testar conexão</button>
+              <button type="button" id="btn-copiar-script" class="btn btn-compacto">Copiar código Apps Script</button>
+              <a class="btn btn-compacto" id="link-planilha-essencel" href="https://docs.google.com/spreadsheets/d/1GyDgEjisF0C_HRsIbfTwyLWa1eIT5gc5hXEmn9pQffU/edit" target="_blank" rel="noopener">Abrir Planilha ↗</a>
+            </div>
+            <div id="status-planilha-cfg" class="planilha-feedback oculto" role="status" aria-live="polite"></div>
+            <ol class="planilha-passos">
+              <li>Abra a planilha <strong>Serviços - Essencel</strong> e clique em <strong>Extensões → Apps Script</strong>.</li>
+              <li>Clique em <strong>Copiar código Apps Script</strong> acima, cole no editor e salve.</li>
+              <li>Clique em <strong>Implantar → Nova implantação → App da Web</strong> (<em>Executar como: Eu</em> | <em>Quem pode acessar: Qualquer pessoa</em>).</li>
+              <li>Copie a URL final (<code>/exec</code>), cole no campo acima e clique em <strong>Testar conexão</strong>.</li>
+            </ol>
+          </div>
+        </details>
+
         <!-- Bloco final de exportação -->
         <div class="cta-final">
           <div class="cta-final-info">
@@ -692,11 +732,16 @@
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
               Baixar Contrato em PDF
             </button>
+            <button type="button" id="btn-planilha-etapa6" class="btn btn-grande">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+              <span id="txt-planilha-etapa6">Registrar na Planilha</span>
+            </button>
             <button type="button" id="btn-zap-etapa6" class="btn btn-grande">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
               <span id="txt-zap-etapa6">Copiar resumo p/ WhatsApp</span>
             </button>
           </div>
+          <div id="status-planilha-envio" class="planilha-feedback oculto" role="status" aria-live="polite"></div>
         </div>
       </div>
 
@@ -804,6 +849,7 @@
   </div>
 </template>
 
-<script type="module" src="js/app.js?v=4"></script>
+<div id="toast-planilha" class="toast-planilha" role="status" aria-live="polite"></div>
+<script type="module" src="js/app.js?v=6"></script>
 </body>
 </html>

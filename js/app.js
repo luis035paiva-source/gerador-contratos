@@ -3,10 +3,18 @@
 // duração de evento (incluindo virada de meia-noite), auditoria jurídica com
 // navegação direta ao campo e exportação em PDF A4 / resumo WhatsApp.
 
-import { montarContrato, cabecalhoPdf, nomeArquivo, listaClausulas, resumoWhatsApp } from './contrato.js?v=4';
-import { gerarPdf } from './pdf.js?v=4';
-import { formatarMoeda, dataCurta } from './extenso.js?v=4';
-import { analisar, situacoes, formatarPct, NIVEIS, MODALIDADES, calcularDuracaoHoras, documentoValido, tipoDocumento } from './regras.js?v=4';
+import { montarContrato, cabecalhoPdf, nomeArquivo, listaClausulas, resumoWhatsApp } from './contrato.js?v=6';
+import { gerarPdf } from './pdf.js?v=6';
+import { formatarMoeda, dataCurta } from './extenso.js?v=6';
+import { analisar, situacoes, formatarPct, NIVEIS, MODALIDADES, calcularDuracaoHoras, documentoValido, tipoDocumento } from './regras.js?v=6';
+import {
+  carregarConfigPlanilha,
+  salvarConfigPlanilha,
+  urlPlanilhaValida,
+  enviarParaPlanilha,
+  testarConexaoPlanilha,
+  carregarCodigoAppsScript,
+} from './planilha.js?v=6';
 
 const CHAVE = 'gerador-contratos:v3';
 const CHAVE_LEGADA = 'gerador-contratos:v2';
@@ -768,6 +776,195 @@ function atualizar() {
   salvar(d);
 }
 
+// -------------------------------------------------------- Planilha Essencel
+
+let toastTimer = null;
+
+function mostrarToastPlanilha(texto, tipo = 'info') {
+  const toast = document.getElementById('toast-planilha');
+  if (!toast) return;
+  toast.textContent = texto;
+  toast.className = `toast-planilha visivel ${tipo}`;
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.classList.remove('visivel');
+  }, 4500);
+}
+
+function definirFeedbackPlanilha(elId, texto, tipo) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  if (!texto) {
+    el.textContent = '';
+    el.className = 'planilha-feedback oculto';
+    return;
+  }
+  el.textContent = texto;
+  el.className = `planilha-feedback ${tipo}`;
+}
+
+function atualizarUiPlanilha() {
+  const cfg = carregarConfigPlanilha();
+  const badge = document.getElementById('badge-planilha-cfg');
+  const btnEnvio = document.getElementById('btn-planilha-etapa6');
+  const url = String(cfg.urlWebApp || '').trim();
+  const conectada = urlPlanilhaValida(url);
+
+  if (badge) {
+    if (conectada) {
+      badge.textContent = 'Conectada';
+      badge.className = 'planilha-badge ok';
+    } else if (url) {
+      badge.textContent = 'URL inválida';
+      badge.className = 'planilha-badge erro';
+    } else {
+      badge.textContent = 'Não configurada';
+      badge.className = 'planilha-badge';
+    }
+  }
+
+  if (btnEnvio) {
+    btnEnvio.title = conectada
+      ? 'Enviar ou atualizar este contrato na planilha Serviços - Essencel'
+      : 'Configure a URL do Apps Script abaixo para enviar à planilha';
+  }
+}
+
+function inicializarConfigPlanilha() {
+  const cfg = carregarConfigPlanilha();
+  const inputUrl = document.getElementById('input-planilha-url');
+  const inputChave = document.getElementById('input-planilha-chave');
+  const inputAuto = document.getElementById('input-planilha-auto');
+  const btnTestar = document.getElementById('btn-testar-planilha');
+  const btnCopiar = document.getElementById('btn-copiar-script');
+
+  if (inputUrl) inputUrl.value = cfg.urlWebApp || '';
+  if (inputChave) inputChave.value = cfg.chaveSeguranca || '';
+  if (inputAuto) inputAuto.checked = cfg.enviarAoGerarPdf !== false;
+
+  const persistir = () => {
+    salvarConfigPlanilha({
+      urlWebApp: inputUrl ? inputUrl.value : '',
+      chaveSeguranca: inputChave ? inputChave.value : '',
+      enviarAoGerarPdf: inputAuto ? inputAuto.checked : true,
+    });
+    atualizarUiPlanilha();
+  };
+
+  [inputUrl, inputChave, inputAuto].forEach((el) => {
+    if (!el) return;
+    el.addEventListener('input', persistir);
+    el.addEventListener('change', persistir);
+  });
+
+  if (btnTestar) {
+    btnTestar.addEventListener('click', async () => {
+      persistir();
+      const atual = carregarConfigPlanilha();
+      const orig = btnTestar.textContent;
+      btnTestar.disabled = true;
+      btnTestar.textContent = 'Testando...';
+      definirFeedbackPlanilha('status-planilha-cfg', 'Testando conexão com a planilha...', 'info');
+      try {
+        const res = await testarConexaoPlanilha(atual);
+        definirFeedbackPlanilha('status-planilha-cfg', res.mensagem, res.ok ? 'ok' : 'erro');
+      } catch (err) {
+        definirFeedbackPlanilha(
+          'status-planilha-cfg',
+          `Erro ao conectar: ${err?.message || 'verifique a implantação como "Qualquer pessoa".'}`,
+          'erro'
+        );
+      } finally {
+        btnTestar.disabled = false;
+        btnTestar.textContent = orig;
+      }
+    });
+  }
+
+  if (btnCopiar) {
+    btnCopiar.addEventListener('click', async () => {
+      const orig = btnCopiar.textContent;
+      btnCopiar.disabled = true;
+      try {
+        const codigo = await carregarCodigoAppsScript();
+        await copiarTexto(codigo);
+        btnCopiar.textContent = 'Código copiado!';
+        definirFeedbackPlanilha(
+          'status-planilha-cfg',
+          'Código copiado! Cole em Extensões → Apps Script na planilha e implante como App da Web.',
+          'ok'
+        );
+      } catch (err) {
+        definirFeedbackPlanilha(
+          'status-planilha-cfg',
+          'Não foi possível copiar automaticamente. Abra apps-script/IntegracaoPlanilha.gs no repositório.',
+          'erro'
+        );
+      } finally {
+        btnCopiar.disabled = false;
+        setTimeout(() => { btnCopiar.textContent = orig; }, 2400);
+      }
+    });
+  }
+
+  atualizarUiPlanilha();
+}
+
+async function registrarContratoNaPlanilha(d, { automatico = false } = {}) {
+  const cfg = carregarConfigPlanilha();
+  if (!urlPlanilhaValida(cfg.urlWebApp)) {
+    if (!automatico) {
+      const painel = document.getElementById('painel-planilha');
+      if (painel) painel.open = true;
+      definirFeedbackPlanilha(
+        'status-planilha-envio',
+        'Configure primeiro a URL do Apps Script no painel "Integração com Planilha Essencel" abaixo.',
+        'warn'
+      );
+      document.getElementById('input-planilha-url')?.focus();
+    }
+    return;
+  }
+
+  const btn = document.getElementById('btn-planilha-etapa6');
+  const txt = document.getElementById('txt-planilha-etapa6');
+  const origTxt = txt ? txt.textContent : '';
+  if (btn) btn.disabled = true;
+  if (txt) txt.textContent = 'Registrando...';
+  definirFeedbackPlanilha('status-planilha-envio', 'Enviando dados para a planilha Serviços - Essencel...', 'info');
+
+  try {
+    const res = await enviarParaPlanilha(d, cfg);
+    if (res.ok) {
+      definirFeedbackPlanilha('status-planilha-envio', res.mensagem, 'ok');
+      mostrarToastPlanilha(res.mensagem, 'ok');
+    } else {
+      definirFeedbackPlanilha('status-planilha-envio', res.mensagem, 'erro');
+      mostrarToastPlanilha(res.mensagem, 'erro');
+    }
+  } catch (err) {
+    const msg = `Falha ao registrar na planilha: ${err?.message || 'verifique sua conexão ou URL do Web App.'}`;
+    definirFeedbackPlanilha('status-planilha-envio', msg, 'erro');
+    mostrarToastPlanilha(msg, 'erro');
+  } finally {
+    if (btn) btn.disabled = false;
+    if (txt) txt.textContent = origTxt || 'Registrar na Planilha';
+  }
+}
+
+async function copiarTexto(texto) {
+  try {
+    await navigator.clipboard.writeText(texto);
+  } catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = texto;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+  }
+}
+
 // ---------------------------------------------------------------------- PDF
 
 function gerar() {
@@ -783,21 +980,16 @@ function gerar() {
   }
   const doc = gerarPdf(montarContrato(d), { cabecalho: cabecalhoPdf(d) });
   doc.save(nomeArquivo(d));
+
+  const cfg = carregarConfigPlanilha();
+  if (cfg.enviarAoGerarPdf && urlPlanilhaValida(cfg.urlWebApp)) {
+    registrarContratoNaPlanilha(d, { automatico: true });
+  }
 }
 
 async function copiarResumoZap(idTextoBotao) {
   const d = ultimosDados || lerDados();
-  const texto = resumoWhatsApp(d);
-  try {
-    await navigator.clipboard.writeText(texto);
-  } catch (e) {
-    const ta = document.createElement('textarea');
-    ta.value = texto;
-    document.body.appendChild(ta);
-    ta.select();
-    document.execCommand('copy');
-    ta.remove();
-  }
+  await copiarTexto(resumoWhatsApp(d));
   const span = document.getElementById(idTextoBotao);
   if (span) {
     const original = span.textContent;
@@ -927,6 +1119,10 @@ form.addEventListener('submit', (e) => { e.preventDefault(); gerar(); });
 
 document.getElementById('btn-zap-topo').addEventListener('click', () => copiarResumoZap('txt-zap-topo'));
 document.getElementById('btn-zap-etapa6').addEventListener('click', () => copiarResumoZap('txt-zap-etapa6'));
+const btnPlanilhaEtapa6 = document.getElementById('btn-planilha-etapa6');
+if (btnPlanilhaEtapa6) {
+  btnPlanilhaEtapa6.addEventListener('click', () => registrarContratoNaPlanilha(ultimosDados || lerDados(), { automatico: false }));
+}
 
 // Abas do celular (Passos / Contrato).
 document.querySelectorAll('.aba').forEach((btn) => {
@@ -980,4 +1176,5 @@ if (salvo) {
   form.elements.dataAssinatura.value = new Date().toISOString().slice(0, 10);
   aplicarModalidadeNaUI('casamento', { atualizarTextosModalidade: true });
 }
+inicializarConfigPlanilha();
 atualizar();
