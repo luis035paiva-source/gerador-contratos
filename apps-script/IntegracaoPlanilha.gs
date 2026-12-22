@@ -412,34 +412,50 @@ function criarDocumentoAutentique(apiKey, opts) {
     throw new Error('O Autentique não retornou o ID do documento criado.');
   }
 
+  // Autentique sempre inclui o dono do documento no índice 0 com `name: null`
+  // e sem `action` — filtramos apenas signatários reais (com ação/nome).
   const assinaturasBrutas = Array.isArray(doc.signatures) ? doc.signatures : [];
+  const assinaturasElegiveis = assinaturasBrutas.filter((s) => {
+    if (!s) return false;
+    const temAcao = Boolean(s.action && s.action.name);
+    const temNome = Boolean(s.name && String(s.name).trim());
+    return temAcao || temNome;
+  });
+  const pool = assinaturasElegiveis.length ? assinaturasElegiveis : assinaturasBrutas;
   const usadas = {};
 
-  const signatariosRetorno = signatariosReq.map((req, idx) => {
+  const signatariosRetorno = signatariosReq.map((req) => {
+    const nomeReq = normalizarTexto(req.nome);
+    const emailReq = normalizarTexto(req.email);
     let sig = null;
-    if (assinaturasBrutas[idx] && !usadas[idx]) {
-      const nomeReq = normalizarTexto(req.nome);
-      const nomeSig = normalizarTexto(assinaturasBrutas[idx].name);
-      if (!nomeSig || nomeSig === nomeReq) {
-        sig = assinaturasBrutas[idx];
-        usadas[idx] = true;
-      }
-    }
-    if (!sig) {
-      const nomeReq = normalizarTexto(req.nome);
-      for (let j = 0; j < assinaturasBrutas.length; j++) {
+
+    // 1. Correspondência exata por nome
+    if (nomeReq) {
+      for (let j = 0; j < pool.length; j++) {
         if (usadas[j]) continue;
-        if (normalizarTexto(assinaturasBrutas[j].name) === nomeReq) {
-          sig = assinaturasBrutas[j];
+        if (normalizarTexto(pool[j].name) === nomeReq) {
+          sig = pool[j];
           usadas[j] = true;
           break;
         }
       }
     }
+    // 2. Correspondência por e-mail
+    if (!sig && emailReq) {
+      for (let j = 0; j < pool.length; j++) {
+        if (usadas[j]) continue;
+        if (normalizarTexto(pool[j].email) === emailReq) {
+          sig = pool[j];
+          usadas[j] = true;
+          break;
+        }
+      }
+    }
+    // 3. Fallback: primeira assinatura elegível ainda não usada
     if (!sig) {
-      for (let j = 0; j < assinaturasBrutas.length; j++) {
+      for (let j = 0; j < pool.length; j++) {
         if (!usadas[j]) {
-          sig = assinaturasBrutas[j];
+          sig = pool[j];
           usadas[j] = true;
           break;
         }
