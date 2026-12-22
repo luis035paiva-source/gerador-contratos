@@ -5,8 +5,8 @@
 // ou Personalizado): o que não se aplica ao caso não entra no documento, e a
 // numeração (romana nas cláusulas, decimal nos itens) é recalculada.
 
-import { numeroPorExtenso, moedaComExtenso, formatarMoeda, dataPorExtenso, dataCurta, numComExtenso, formatarHora } from './extenso.js?v=4';
-import { situacoes, formatarPct, MODALIDADES, tipoDocumento } from './regras.js?v=4';
+import { numeroPorExtenso, moedaComExtenso, formatarMoeda, dataPorExtenso, dataCurta, numComExtenso, formatarHora } from './extenso.js?v=7';
+import { situacoes, formatarPct, MODALIDADES, tipoDocumento } from './regras.js?v=7';
 
 const ROMANOS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X',
   'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX'];
@@ -102,22 +102,29 @@ function complementoModalidade(d) {
   return d.eventoDescricao || 'no casamento';
 }
 
+export function normalizarPreposicaoLocal(texto) {
+  const limpo = String(texto || '').trim();
+  if (!limpo) return '';
+  if (/^(no|na|nos|nas|em|ao|à|às|aos)\s+/i.test(limpo)) return limpo;
+  return `em ${limpo}`;
+}
+
 function locaisModalidade(d) {
   const tipo = d.tipoContrato || 'casamento';
   const locais = [];
   if (tipo === 'making_of') {
-    if (d.localMakingOf) locais.push(`making of ${d.localMakingOf}`);
+    if (d.localMakingOf) locais.push(`making of ${normalizarPreposicaoLocal(d.localMakingOf)}`);
   } else if (tipo === 'cerimonia') {
-    if (d.localCerimonia) locais.push(`cerimônia ${d.localCerimonia}`);
+    if (d.localCerimonia) locais.push(`cerimônia ${normalizarPreposicaoLocal(d.localCerimonia)}`);
   } else if (tipo === 'festa') {
-    if (d.localFesta) locais.push(`recepção/festa ${d.localFesta}`);
+    if (d.localFesta) locais.push(`recepção/festa ${normalizarPreposicaoLocal(d.localFesta)}`);
   } else if (tipo === 'corporativo') {
-    if (d.localEventoCorp) locais.push(`realização ${d.localEventoCorp}`);
+    if (d.localEventoCorp) locais.push(`realização ${normalizarPreposicaoLocal(d.localEventoCorp)}`);
   } else {
-    if (d.localMakingOf) locais.push(`making of ${d.localMakingOf}`);
-    if (d.localCerimonia) locais.push(`cerimônia ${d.localCerimonia}`);
-    if (d.localFesta) locais.push(`festa ${d.localFesta}`);
-    if (d.localEventoCorp) locais.push(`evento corporativo ${d.localEventoCorp}`);
+    if (d.localMakingOf) locais.push(`making of ${normalizarPreposicaoLocal(d.localMakingOf)}`);
+    if (d.localCerimonia) locais.push(`cerimônia ${normalizarPreposicaoLocal(d.localCerimonia)}`);
+    if (d.localFesta) locais.push(`festa ${normalizarPreposicaoLocal(d.localFesta)}`);
+    if (d.localEventoCorp) locais.push(`evento corporativo ${normalizarPreposicaoLocal(d.localEventoCorp)}`);
   }
   return locais;
 }
@@ -467,6 +474,24 @@ export function resumoWhatsApp(d) {
   if (d.incluiDrive) {
     linhas.push(`• *Entrega do Drive:* até ${d.prazoEntrega || 7} dias corridos após o evento`);
   }
+  return linhas.join('\n');
+}
+
+export function montarMensagemWhatsAppLink(d, linkAssinatura, nomeCliente) {
+  const mod = MODALIDADES[d.tipoContrato || 'casamento'] || MODALIDADES.casamento;
+  const primeiroNome = String(nomeCliente || ((d.contratantes || []).find((p) => p.nome) || {}).nome || '')
+    .trim()
+    .split(/\s+/)[0];
+  const saudacao = primeiroNome ? `Oi, ${primeiroNome}! Tudo bem?` : 'Oi! Tudo bem?';
+  const dataTxt = d.dataEvento ? dataCurta(d.dataEvento) : 'a definir';
+  const linhas = [
+    saudacao,
+    '',
+    `Segue o link para assinar o seu contrato da *Essencel* (${mod.nome} — ${dataTxt}):`,
+    linkAssinatura || '',
+    '',
+    'É rapidinho e pode assinar direto pelo celular. Qualquer dúvida, é só chamar por aqui!',
+  ];
   return linhas.join('\n');
 }
 

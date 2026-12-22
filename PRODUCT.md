@@ -16,7 +16,7 @@ Luis Augusto Paiva and Raiany dos Reis Andrade (Story Makers / wedding and event
 
 ## Product Purpose
 
-Generate legally sound, customized Brazilian service contracts (Prestação de Serviços de Story Maker) in A4 PDF format in under two minutes through a guided, unmistakable step-by-step workflow that adapts clauses automatically to the event modality and payment conditions.
+Generate legally sound, customized Brazilian service contracts (Prestação de Serviços de Story Maker) in A4 PDF format, automatically create signature links via Autentique API v2, and register each booking in Google Sheets (`Serviços - Essencel`) in under two minutes through a mobile-first 4-step wizard.
 
 ## Positioning
 
@@ -28,12 +28,14 @@ Used right after closing a quote on WhatsApp. The user selects the contract moda
 
 ## Capabilities and Constraints
 
-- Guided 6-step wizard flow (`Modalidade`, `Contratante`, `Evento e Escopo`, `Valores e Pagamento`, `Regras e Prazos`, `Revisão e PDF`) with option to toggle full-form view.
+- Guided 4-step mobile-first wizard (`Tipo de evento`, `Cliente`, `Evento e valores`, `Conferir e enviar`) with desktop full-form toggle and single thumb-zone bottom bar on phones.
+- Smart-paste from WhatsApp messages + ViaCEP automatic address lookup + 1-tap entry % chips (`Sem entrada`, `30%`, `50%`, `Pago 100%`).
+- Secure Autentique API v2 integration + Google Sheets (`Serviços - Essencel`) sync via Google Apps Script proxy (`PropertiesService`), keeping the API key completely out of the public GitHub Pages repo.
+- 1-Tap Magic Pairing Link (`#conectar=...`) so Raiany activates her phone once with zero technical setup.
 - Six contract modalities: Casamento Completo, Só Making Of, Só Cerimônia, Festa / Evento Social, Evento Corporativo, and Personalizado.
 - Support for both CPF (individuals) and CNPJ (corporate events) with check-digit validation and automatic input formatting.
 - Overnight event duration calculation (e.g., parties starting at 20:00 and ending at 02:00).
 - Real-time legal audit with clickable deep-links that jump directly to the step and field requiring correction.
-- Offline-first privacy: all data stays in the user's browser (`localStorage`).
 
 ## Brand Commitments
 

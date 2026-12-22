@@ -75,7 +75,8 @@ components:
 A interface combina dois modos complementares do Impeccable: **Operate** no painel esquerdo (um assistente passo a passo em 6 etapas sem fricção nem ambiguidade) e **Read** no painel direito (a folha de papel editorial A4 que reflete cada cláusula em tempo real). O foco absoluto está na clareza operacional no celular e no desktop: quem preenche nunca fica em dúvida sobre qual campo importa, o que entra no contrato ou como corrigir uma inconsistência jurídica.
 
 **Key Characteristics:**
-- Fluxo guiado Step-by-Step com barra de progresso interativa de 6 etapas e alternância instantânea para visão completa.
+- Fluxo guiado Step-by-Step de **4 etapas** com barra de progresso segmentada sem rolagem lateral no celular e stepper horizontal no desktop.
+- Cola rápida do WhatsApp, busca automática de CEP, chips de entrada rápida e cartão pós-geração do Autentique com botão direto **Enviar no WhatsApp**.
 - Cartões de modalidade com ícones vetoriais autorais de traço único (`1.75px`) e feedback imediato de escopo jurídico.
 - Números tabulares (`tabular-nums`) em toda a superfície para valores monetários, CPFs, CNPJs, datas e durações.
 - Separação estrutural por bordas de `1px` e camadas tonais sem sombras decorativas ("No Ghost Card Rule").
@@ -146,7 +147,7 @@ Raios de `16px` nos contêineres de etapa, `12px` nos cartões de modalidade e p
 - **Focus:** Borda `#0f4c81` e anel `:focus-visible` nítido.
 
 ### Navigation (Stepper)
-- **Style:** Grade horizontal de 6 passos numerados com indicador dinâmico (`1..6`, `✓` para etapa sem pendências, `!` para erro obrigatório) e resumo em tempo real do que foi preenchido.
+- **Style:** No celular, barra segmentada compacta de 4 passos + barra fixa inferior de polegar (`Voltar` / `Continuar`). No desktop (`≥ 1040px`), grade horizontal de 4 passos numerados com indicador dinâmico (`1..4`, `✓`, `!`).
 
 ## Do's and Don'ts
 

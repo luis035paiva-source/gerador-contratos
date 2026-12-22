@@ -36,7 +36,12 @@ function tokenizar(runs) {
 function larguraToken(doc, tok, tamanho) {
   doc.setFont(FONTE, tok.negrito ? 'bold' : 'normal');
   doc.setFontSize(tamanho);
-  return doc.getTextWidth(tok.texto);
+  // jsPDF.getTextWidth() desconta kerning que doc.text() não aplica ao renderizar
+  // fontes padrão (Helvetica), fazendo palavras com A/V/Y/T encostarem na seguinte.
+  const widths = doc.getCharWidthsArray(tok.texto, { doKerning: false });
+  let sum = 0;
+  for (let i = 0; i < widths.length; i++) sum += widths[i];
+  return (sum * tamanho) / doc.internal.scaleFactor;
 }
 
 function larguraEspaco(doc, tamanho) {
@@ -212,4 +217,11 @@ export function gerarPdf(blocos, opcoes) {
   });
 
   return doc;
+}
+
+// Extrai o PDF em base64 puro (sem prefixo data:...) para envio ao Autentique.
+export function gerarPdfBase64(doc) {
+  const dataUri = doc.output('datauristring');
+  const idx = dataUri.indexOf(',');
+  return idx >= 0 ? dataUri.slice(idx + 1) : dataUri;
 }

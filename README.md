@@ -1,54 +1,50 @@
-# Gerador de Contratos — Story Maker
+# Contratos Essencel — Gerador de Contratos e Assinatura
 
-Aplicação web para gerar contratos personalizados de prestação de serviços de **Story Maker** em PDF A4, construída com fluxo guiado **Step-by-Step (6 etapas)** para que qualquer pessoa preencha sem dúvidas no celular ou no computador.
+Aplicação web mobile-first para gerar contratos personalizados de **Story Maker** em PDF A4, **enviar automaticamente ao Autentique com links curtos de assinatura** e **registrar na planilha `Serviços - Essencel`** — tudo em **4 passos simples** pensados para uso rápido no celular.
 
-Os dados dos profissionais contratados (Luis e Raiany) já vêm configurados; basta escolher a modalidade do evento, seguir os passos guiados e baixar o PDF paginado ou copiar o resumo pronto para o WhatsApp.
+## Como funciona (4 passos)
 
-## Modalidades de Contrato Incluídas
+1. **Tipo de evento:** Escolha entre *Casamento Completo*, *Só Making Of*, *Só Cerimônia*, *Festa / Evento Social*, *Evento Corporativo* ou *Personalizado*. O contrato adapta automaticamente título, cláusula de escopo, exclusões e campos de local.
+2. **Cliente:** Cole direto a mensagem do WhatsApp para preenchimento automático (nome, CPF/CNPJ, telefone, e-mail, CEP e endereço) ou digite com máscara e validação em tempo real. Inclui busca automática de endereço por CEP (ViaCEP) e controle rápido `Ela` / `Ele`.
+3. **Evento e valores:** Defina data (o vencimento do saldo e credenciais são preenchidos sozinhos para 1 dia antes), início/término com cálculo automático de horas (incluindo eventos que viram a noite), local sem precisar digitar preposição, chips de entrada rápida (`Sem entrada`, `30%`, `50%`, `Pago 100%`) e forma de pagamento. As cláusulas de proteção padrão da Essencel ficam prontas dentro de **Ajustes avançados**.
+4. **Conferir e enviar:** Veja a ficha resumo, corrija eventuais pendências com 1 toque, escolha quem assina (cliente + Raiany e/ou Luis) e clique em **Gerar Contrato + Link Autentique**. Na hora aparecem:
+   - Link curto de assinatura da **cliente** + botão verde **Enviar no WhatsApp** (mensagem pronta).
+   - Link curto **Assinar agora** para a equipe (Raiany / Luis) assinar direto no celular.
+   - Confirmação de registro automático na aba `Serviços` da planilha **Serviços - Essencel** (sem duplicar).
 
-Na **Etapa 1**, você escolhe o tipo de cobertura e o contrato se adapta sozinho (título, cláusula de escopo, itens não inclusos e campos de local):
+## Integração Autentique API v2 + Google Sheets (Configuração única)
 
-1. **Casamento Completo**: Cobertura de cerimônia e festa/recepção (com campo opcional para local de making of).
-2. **Só Making Of**: Cobertura exclusiva dos bastidores e preparação (noiva, noivo, debutante ou aniversariante), delimitando na Cláusula I que cerimônia e recepção não integram o escopo.
-3. **Só Cerimônia**: Cobertura exclusiva da cerimônia religiosa ou civil, votos e cumprimentos no local, ressalvando que não inclui making of nem festa posterior.
-4. **Festa / Evento Social**: Aniversários, 15 anos, formaturas, bodas e recepções sociais (suporta horários que atravessam a meia-noite, ex.: `20h00` às `01h00`).
-5. **Evento Corporativo**: Inaugurações, congressos, workshops, lançamentos e cobertura institucional de marca, com suporte completo a **CNPJ**, razão social e representante legal.
-6. **Personalizado**: Liberdade total para editar o título do contrato, a nomenclatura do serviço e todos os locais.
+A chave de API do Autentique **nunca fica no repositório público do GitHub**. Ela fica protegida no **Google Apps Script** vinculado à planilha `Serviços - Essencel`:
 
-## Fluxo Guiado Step-by-Step (6 Etapas)
+1. Abra a planilha **Serviços - Essencel** → **Extensões → Apps Script**.
+2. Cole todo o código de [`apps-script/IntegracaoPlanilha.gs`](apps-script/IntegracaoPlanilha.gs) (há um botão **Copiar código Apps Script v2** dentro do Passo 4 do site) e salve.
+3. No menu lateral esquerdo do Apps Script, clique na engrenagem (**Configurações do projeto**) → **Propriedades de script** → adicione:
+   - `AUTENTIQUE_API_KEY`: sua chave de API gerada no painel do Autentique.
+   - `PIN_EQUIPE` *(opcional)*: uma senha curta para restringir acessos.
+4. Clique em **Implantar → Nova implantação** (ou **Gerenciar implantações → Editar → Nova versão**):
+   - Tipo: **App da Web**
+   - Executar como: **Eu**
+   - Quem pode acessar: **Qualquer pessoa**
+5. Copie a URL gerada (terminada em `/exec`), abra o Gerador de Contratos no Passo 4 → **Configurar Autentique e Planilha (1 vez)**, cole a URL e clique em **Testar conexão**.
+6. Clique em **Copiar link p/ celular da Raiany** e envie para ela no WhatsApp. Ao abrir uma única vez, o celular dela já recebe a URL, o PIN (se houver) e os dados fixos da equipe automaticamente via hash (`#conectar=...`).
 
-1. **Tipo de Contrato**: Seleção visual da modalidade e opção de aplicar carga horária e valores sugeridos com um clique.
-2. **Contratante**: Dados do cliente (Pessoa Física com CPF ou Empresa com CNPJ), com máscara automática e validação de dígitos verificadores em tempo real.
-3. **Evento e Escopo**: Data, cálculo automático das horas de cobertura (incluindo eventos que viram a noite), locais específicos da modalidade e checklist de entregáveis.
-4. **Valores e Pagamento**: Painel de proporção financeira em tempo real (Entrada vs. Saldo), detecção automática de **Sinal/Arras** quando a entrada supera 30% (arts. 417 a 420 do Código Civil) e atalhos rápidos de vencimento (`1 dia antes do evento`, `7 dias antes`, `No dia do evento`).
-5. **Regras e Prazos**: Proteções jurídicas (remarcação, cancelamento, profissional substituto, portfólio, LGPD, direito de arrependimento CDC art. 49) e observações extras por cláusula.
-6. **Revisão e PDF**: Diagnóstico interativo com botões que levam direto ao campo pendente, atalhos de cidade/data de assinatura, **Download do PDF A4** e botão **Copiar resumo p/ WhatsApp**.
-
-> Prefere ver tudo em uma página só? Basta clicar em **"Ver todas as etapas"** no topo para alternar entre o modo passo a passo e a lista completa.
+> **Por que usar `#conectar=...`?** O trecho após `#` nunca é enviado ao servidor e não expõe a chave do Autentique (que permanece guardada apenas nas Propriedades de script do Google Apps Script).
 
 ## Estrutura
 
 ```text
-index.html                         Assistente passo a passo (6 etapas) e pré-visualização A4
-css/styles.css                     Design system Operate + Read (mobile-first e split-view desktop)
-js/app.js                          Navegação step-by-step, máscaras, persistência e eventos
-js/contrato.js                     Redação dinâmica por modalidade, cláusulas e resumo WhatsApp
-js/regras.js                       Modalidades, validação CPF/CNPJ, virada de noite e auditoria
-js/pdf.js                          Renderização do PDF A4 paginado com jsPDF
-js/extenso.js                      Números, valores monetários e datas por extenso
-js/planilha.js                     Integração com a planilha Serviços - Essencel (Google Sheets)
-apps-script/IntegracaoPlanilha.gs  Web App Google Apps Script para colar na planilha
+index.html                         Assistente mobile-first (4 passos) e prévia A4
+css/styles.css                     Design system Operate + Read (thumb zone no celular)
+js/app.js                          Fluxo 4 passos, cola WhatsApp, ViaCEP, Autentique e UX
+js/contrato.js                     Redação dinâmica, preposição automática e msgs WhatsApp
+js/regras.js                       Modalidades, validação CPF/CNPJ e auditoria por passo
+js/pdf.js                          PDF A4 (jsPDF) com correção de kerning e export base64
+js/planilha.js                     Cliente Autentique v2 + Planilha + link #conectar=
+js/extenso.js                      Números, moeda e datas por extenso
+apps-script/IntegracaoPlanilha.gs  Proxy Apps Script v2 (Autentique + Google Sheets)
 PRODUCT.md                         Contexto de produto (Impeccable)
 DESIGN.md                          Sistema de design e tokens (Impeccable)
 ```
-
-## Integração com Planilha (`Serviços - Essencel`)
-
-Na **Etapa 6 (Revisão e PDF)**, o painel **Integração com Planilha Essencel** conecta o gerador ao Google Sheets sem backend nem exposição de credenciais:
-
-1. Na planilha **Serviços - Essencel**, abra **Extensões → Apps Script**, cole `apps-script/IntegracaoPlanilha.gs` e implante como **App da Web** (*Executar como: Eu*, *Quem pode acessar: Qualquer pessoa*).
-2. Cole a URL `/exec` na Etapa 6 do gerador e clique em **Testar conexão**.
-3. Sempre que clicar em **Baixar Contrato em PDF** (ou **Registrar na Planilha**), o cliente, datas, horário, local, telefone, CPF/CNPJ, forma de pagamento, valor, entrada recebida, checkbox **Já Pagou?** e **Observação/Preferências** são lançados na aba `Serviços` preservando as fórmulas de `A Pagar` e `Status Pagamento`.
 
 ## Rodando localmente
 

@@ -1,24 +1,49 @@
 /**
- * Integração direta entre o Gerador de Contratos (Essencel) e a planilha
- * "Serviços - Essencel" (Google Sheets).
+ * Integração v2.0 — Gerador de Contratos Essencel
+ * Conecta o Gerador de Contratos diretamente ao:
+ *   1. Autentique API v2 (cria o documento em PDF e devolve links curtos de assinatura)
+ *   2. Planilha "Serviços - Essencel" (Google Sheets, aba "Serviços", colunas A:N)
  *
- * Colunas da aba "Serviços" (A:N):
- * A: Nome do Cliente | B: Data da Assinatura | C: Data do Evento | D: Horário |
- * E: Local do Evento | F: Telefone | G: CPF/CNPJ | H: Forma de Pagamento |
- * I: Valor (R$) | J: Recebido (R$) | K: A Pagar (R$) | L: Já Pagou? (checkbox) |
- * M: Status Pagamento | N: Observação/Preferências
+ * SEGURANÇA (recomendado):
+ *   Não cole a chave de API do Autentique em código público.
+ *   No editor do Apps Script, vá em:
+ *     Configurações do projeto (ícone de engrenagem) > Propriedades de script
+ *   e adicione:
+ *     - Propriedade: AUTENTIQUE_API_KEY   | Valor: <sua chave do Autentique>
+ *     - Propriedade: PIN_EQUIPE           | Valor: <opcional: senha curta da equipe>
  *
- * Como implantar:
- * 1. Na planilha, acesse Extensões > Apps Script.
- * 2. Cole este código e salve (Ctrl+S).
- * 3. Clique em Implantar > Nova implantação > Tipo: App da Web.
- *    - Executar como: Eu
- *    - Quem pode acessar: Qualquer pessoa
- * 4. Copie a URL gerada (/exec) e cole na Etapa 6 do Gerador de Contratos.
+ * Como implantar/atualizar:
+ *   1. Na planilha "Serviços - Essencel", acesse Extensões > Apps Script.
+ *   2. Cole este código completo e salve (Ctrl+S).
+ *   3. Clique em Implantar > Gerenciar implantações > Editar > Nova versão
+ *      (ou Nova implantação > Tipo: App da Web).
+ *      - Executar como: Eu
+ *      - Quem pode acessar: Qualquer pessoa
+ *   4. Copie a URL gerada (/exec) e cole na Etapa 4 do Gerador de Contratos.
  */
 
 const NOME_ABA = 'Serviços';
-const CHAVE_SEGURANCA = ''; // Opcional: defina uma senha curta se quiser restringir envios.
+const AUTENTIQUE_ENDPOINT = 'https://api.autentique.com.br/v2/graphql';
+
+// Fallbacks opcionais (prefira usar Propriedades de script acima!).
+const AUTENTIQUE_API_KEY = '';
+const CHAVE_SEGURANCA = '';
+
+function getAutentiqueKey() {
+  try {
+    const prop = PropertiesService.getScriptProperties().getProperty('AUTENTIQUE_API_KEY');
+    if (prop && String(prop).trim()) return String(prop).trim();
+  } catch (err) { /* ignora */ }
+  return String(AUTENTIQUE_API_KEY || '').trim();
+}
+
+function getPinEquipe() {
+  try {
+    const prop = PropertiesService.getScriptProperties().getProperty('PIN_EQUIPE');
+    if (prop && String(prop).trim()) return String(prop).trim();
+  } catch (err) { /* ignora */ }
+  return String(CHAVE_SEGURANCA || '').trim();
+}
 
 function jsonResponse(obj) {
   return ContentService
@@ -60,9 +85,18 @@ function normalizarDigitos(v) {
 }
 
 function validarChave(recebida) {
-  if (!CHAVE_SEGURANCA) return true;
-  return String(recebida || '') === CHAVE_SEGURANCA;
+  const pin = getPinEquipe();
+  if (!pin) return true;
+  return String(recebida || '').trim() === pin;
 }
+
+function emailPareceValido(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || '').trim());
+}
+
+// ============================================================================
+// PLANILHA "SERVIÇOS - ESSENCEL"
+// ============================================================================
 
 function encontrarPrimeiraLinhaVazia(sheet) {
   const totalLinhas = Math.max(sheet.getLastRow(), 200);
@@ -102,6 +136,83 @@ function buscarLinhaDuplicada(sheet, payload) {
   return null;
 }
 
+function registrarNaPlanilha(payload) {
+  const nomeCliente = String(payload.nomeCliente || '').trim();
+  if (!nomeCliente) {
+    return { ok: false, erro: 'Nome do cliente é obrigatório.' };
+  }
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(NOME_ABA);
+  if (!sheet) {
+    return { ok: false, erro: `Aba "${NOME_ABA}" não encontrada.` };
+  }
+
+  const dataAssinatura = parseDataIso(payload.dataAssinatura) || new Date();
+  const dataEvento = parseDataIso(payload.dataEvento);
+  const horario = String(payload.horario || '').trim();
+  const localEvento = String(payload.localEvento || '').trim();
+  const telefone = String(payload.telefone || '').trim();
+  const cpfCnpj = String(payload.cpfCnpj || '').trim();
+  const formaPagamento = String(payload.formaPagamento || '').trim() || 'PIX';
+  const valor = Number(payload.valor) || 0;
+  const recebido = Number(payload.recebido) || 0;
+  const jaPagou = Boolean(payload.jaPagou) || (valor > 0 && recebido >= valor);
+  const observacao = String(payload.observacao || '').trim();
+
+  let linha = !payload.permitirDuplicado ? buscarLinhaDuplicada(sheet, payload) : null;
+  const acao = linha ? 'atualizado' : 'criado';
+  if (!linha) {
+    linha = encontrarPrimeiraLinhaVazia(sheet);
+  }
+
+  sheet.getRange(linha, 1, 1, 10).setValues([[
+    nomeCliente,
+    dataAssinatura,
+    dataEvento,
+    horario,
+    localEvento,
+    telefone,
+    cpfCnpj,
+    formaPagamento,
+    valor,
+    recebido,
+  ]]);
+
+  const cellCheck = sheet.getRange(linha, 12);
+  cellCheck.insertCheckboxes();
+  cellCheck.setValue(jaPagou);
+
+  if (observacao) {
+    sheet.getRange(linha, 14).setValue(observacao);
+  }
+
+  sheet.getRange(linha, 2, 1, 2).setNumberFormat('dd/MM/yyyy');
+  sheet.getRange(linha, 4).setNumberFormat('@');
+  sheet.getRange(linha, 6, 1, 2).setNumberFormat('@');
+  sheet.getRange(linha, 9, 1, 2).setNumberFormat('"R$ "#,##0.00');
+
+  // Preserva fórmulas já existentes em K e M; preenche apenas se a linha estiver vazia.
+  if (!sheet.getRange(linha, 11).getFormula()) {
+    sheet.getRange(linha, 11).setFormula(`=IF(AND(I${linha}="",J${linha}=""),"",IF(L${linha}=TRUE,0,I${linha}-J${linha}))`);
+    sheet.getRange(linha, 11).setNumberFormat('"R$ "#,##0.00');
+  }
+  if (!sheet.getRange(linha, 13).getFormula()) {
+    sheet.getRange(linha, 13).setFormula(`=IF(I${linha}="","",IF(OR(L${linha}=TRUE,K${linha}<=0),"Pago",IF(J${linha}>0,"Parcial","Pendente")))`);
+  }
+
+  return {
+    ok: true,
+    acao,
+    linha,
+    cliente: nomeCliente,
+    valor,
+    recebido,
+    jaPagou,
+    aPagar: jaPagou ? 0 : Math.max(0, valor - recebido),
+  };
+}
+
 /**
  * Sincronização bidirecional na edição manual da planilha:
  * - Marcar "Já Pagou?" (col L) preenche Recebido (col J) com Valor (col I).
@@ -138,26 +249,272 @@ function onEdit(e) {
   }
 }
 
+// ============================================================================
+// AUTENTIQUE API v2 (GraphQL)
+// ============================================================================
+
+function graphqlAutentiqueJson(apiKey, query, variables) {
+  const resp = UrlFetchApp.fetch(AUTENTIQUE_ENDPOINT, {
+    method: 'post',
+    contentType: 'application/json',
+    headers: { Authorization: `Bearer ${apiKey}` },
+    payload: JSON.stringify({ query, variables: variables || {} }),
+    muteHttpExceptions: true,
+  });
+
+  const code = resp.getResponseCode();
+  const texto = resp.getContentText();
+  let json;
+  try {
+    json = JSON.parse(texto);
+  } catch (err) {
+    throw new Error(`Autentique retornou resposta inválida (HTTP ${code}).`);
+  }
+
+  if (code < 200 || code >= 300) {
+    const msgErro = (json.errors && json.errors[0] && json.errors[0].message)
+      || json.message
+      || `HTTP ${code}`;
+    throw new Error(`Erro Autentique: ${msgErro}`);
+  }
+  if (json.errors && json.errors.length) {
+    throw new Error(`Erro Autentique: ${json.errors[0].message || JSON.stringify(json.errors[0])}`);
+  }
+  return json.data;
+}
+
+function testarTokenAutentique(apiKey) {
+  try {
+    const data = graphqlAutentiqueJson(apiKey, 'query { me { id name email } }');
+    return {
+      valido: true,
+      usuario: data && data.me ? { name: data.me.name, email: data.me.email } : null,
+      erro: '',
+    };
+  } catch (err) {
+    return {
+      valido: false,
+      usuario: null,
+      erro: String(err && err.message ? err.message : err),
+    };
+  }
+}
+
+function gerarLinkAssinaturaAutentique(apiKey, publicId) {
+  const idLimpo = String(publicId || '').replace(/[^a-zA-Z0-9_-]/g, '');
+  if (!idLimpo) return '';
+  const query = `mutation { createLinkToSignature(public_id: "${idLimpo}") { short_link } }`;
+  const data = graphqlAutentiqueJson(apiKey, query);
+  return (data && data.createLinkToSignature && data.createLinkToSignature.short_link) || '';
+}
+
+function criarDocumentoAutentique(apiKey, opts) {
+  const pdfBase64 = String(opts.pdfBase64 || '')
+    .replace(/^data:application\/pdf[^,]*,/, '')
+    .replace(/\s+/g, '');
+  if (!pdfBase64) {
+    throw new Error('O PDF em base64 não foi enviado para o Autentique.');
+  }
+
+  const signatariosReq = Array.isArray(opts.signatarios)
+    ? opts.signatarios.filter((s) => s && String(s.nome || '').trim())
+    : [];
+  if (!signatariosReq.length) {
+    throw new Error('Informe ao menos um signatário para criar o link no Autentique.');
+  }
+
+  const enviarEmail = opts.enviarEmail === true;
+  const nomeArquivo = String(opts.nomeArquivo || 'contrato.pdf').trim() || 'contrato.pdf';
+  const nomeDocumento = String(opts.nomeDocumento || nomeArquivo.replace(/\.pdf$/i, '')).trim();
+
+  const bytes = Utilities.base64Decode(pdfBase64);
+  const pdfBlob = Utilities.newBlob(bytes, 'application/pdf', nomeArquivo);
+
+  // Por padrão enviamos apenas `name` + `action: 'SIGN'` para que o Autentique
+  // gere links diretos (`short_link`) na hora sem depender de e-mail válido.
+  const signersInput = signatariosReq.map((s) => {
+    const item = {
+      name: String(s.nome).trim(),
+      action: 'SIGN',
+    };
+    if (enviarEmail && emailPareceValido(s.email)) {
+      item.email = String(s.email).trim();
+    }
+    return item;
+  });
+
+  const operations = {
+    query: `mutation CreateDocumentMutation($document: DocumentInput!, $signers: [SignerInput!]!, $file: Upload!) {
+      createDocument(document: $document, signers: $signers, file: $file) {
+        id
+        name
+        created_at
+        signatures {
+          public_id
+          name
+          email
+          action {
+            name
+          }
+          link {
+            short_link
+          }
+        }
+      }
+    }`,
+    variables: {
+      document: {
+        name: nomeDocumento,
+        refusable: true,
+        sortable: false,
+      },
+      signers: signersInput,
+      file: null,
+    },
+  };
+
+  // IMPORTANTE: NÃO defina Content-Type manualmente nos headers para que o
+  // UrlFetchApp gere automaticamente o boundary correto do multipart/form-data.
+  const resp = UrlFetchApp.fetch(AUTENTIQUE_ENDPOINT, {
+    method: 'post',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+    },
+    payload: {
+      operations: JSON.stringify(operations),
+      map: JSON.stringify({ '0': ['variables.file'] }),
+      '0': pdfBlob,
+    },
+    muteHttpExceptions: true,
+  });
+
+  const code = resp.getResponseCode();
+  const texto = resp.getContentText();
+  let json;
+  try {
+    json = JSON.parse(texto);
+  } catch (err) {
+    throw new Error(`Autentique retornou resposta inválida ao criar documento (HTTP ${code}).`);
+  }
+
+  if (code < 200 || code >= 300) {
+    const msgErro = (json.errors && json.errors[0] && json.errors[0].message)
+      || json.message
+      || `HTTP ${code}`;
+    throw new Error(`Erro ao criar contrato no Autentique: ${msgErro}`);
+  }
+  if (json.errors && json.errors.length) {
+    throw new Error(`Erro ao criar contrato no Autentique: ${json.errors[0].message || JSON.stringify(json.errors[0])}`);
+  }
+
+  const doc = json.data && json.data.createDocument;
+  if (!doc || !doc.id) {
+    throw new Error('O Autentique não retornou o ID do documento criado.');
+  }
+
+  const assinaturasBrutas = Array.isArray(doc.signatures) ? doc.signatures : [];
+  const usadas = {};
+
+  const signatariosRetorno = signatariosReq.map((req, idx) => {
+    let sig = null;
+    if (assinaturasBrutas[idx] && !usadas[idx]) {
+      const nomeReq = normalizarTexto(req.nome);
+      const nomeSig = normalizarTexto(assinaturasBrutas[idx].name);
+      if (!nomeSig || nomeSig === nomeReq) {
+        sig = assinaturasBrutas[idx];
+        usadas[idx] = true;
+      }
+    }
+    if (!sig) {
+      const nomeReq = normalizarTexto(req.nome);
+      for (let j = 0; j < assinaturasBrutas.length; j++) {
+        if (usadas[j]) continue;
+        if (normalizarTexto(assinaturasBrutas[j].name) === nomeReq) {
+          sig = assinaturasBrutas[j];
+          usadas[j] = true;
+          break;
+        }
+      }
+    }
+    if (!sig) {
+      for (let j = 0; j < assinaturasBrutas.length; j++) {
+        if (!usadas[j]) {
+          sig = assinaturasBrutas[j];
+          usadas[j] = true;
+          break;
+        }
+      }
+    }
+
+    const publicId = sig && sig.public_id ? String(sig.public_id) : '';
+    let shortLink = (sig && sig.link && sig.link.short_link) ? String(sig.link.short_link) : '';
+
+    // Garante short_link para 100% dos signatários (inclusive quando enviado por e-mail).
+    if (!shortLink && publicId) {
+      try {
+        shortLink = gerarLinkAssinaturaAutentique(apiKey, publicId);
+      } catch (err) {
+        shortLink = '';
+      }
+    }
+
+    return {
+      papel: req.papel || 'contratante',
+      nome: req.nome,
+      telefone: req.telefone || '',
+      email: req.email || '',
+      publicId,
+      shortLink,
+    };
+  });
+
+  return {
+    ok: true,
+    documentId: String(doc.id),
+    nomeDocumento: doc.name || nomeDocumento,
+    signatarios: signatariosRetorno,
+  };
+}
+
+// ============================================================================
+// ENDPOINTS WEB APP (doGet / doPost)
+// ============================================================================
+
 function doGet(e) {
   try {
-    const chave = e && e.parameter ? e.parameter.chave : '';
-    if (!validarChave(chave)) {
-      return jsonResponse({ ok: false, erro: 'Chave de segurança inválida.' });
+    const params = (e && e.parameter) || {};
+    if (!validarChave(params.chave)) {
+      return jsonResponse({ ok: false, erro: 'PIN de segurança inválido.' });
     }
+
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = ss.getSheetByName(NOME_ABA);
     if (!sheet) {
       return jsonResponse({ ok: false, erro: `Aba "${NOME_ABA}" não encontrada.` });
     }
+
     const ultimaLinha = Math.max(sheet.getLastRow(), 2);
     const colA = sheet.getRange(2, 1, ultimaLinha - 1, 1).getValues();
     const totalRegistros = colA.filter((r) => String(r[0] || '').trim() !== '').length;
-    return jsonResponse({
+
+    const apiKey = getAutentiqueKey();
+    const resposta = {
       ok: true,
+      versao: '2.0',
       planilha: ss.getName(),
       aba: NOME_ABA,
       totalRegistros,
-    });
+      autentiqueConfigurado: Boolean(apiKey),
+    };
+
+    if (params.acao === 'testar_autentique' && apiKey) {
+      const teste = testarTokenAutentique(apiKey);
+      resposta.autentiqueValido = teste.valido;
+      resposta.autentiqueUsuario = teste.usuario;
+      if (!teste.valido) resposta.autentiqueErro = teste.erro;
+    }
+
+    return jsonResponse(resposta);
   } catch (err) {
     return jsonResponse({ ok: false, erro: String(err && err.message ? err.message : err) });
   }
@@ -166,89 +523,55 @@ function doGet(e) {
 function doPost(e) {
   const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(15000);
+    lock.waitLock(25000);
 
     const bruto = e && e.postData && e.postData.contents ? e.postData.contents : '{}';
     const payload = JSON.parse(bruto);
 
     if (!validarChave(payload.chave)) {
-      return jsonResponse({ ok: false, erro: 'Chave de segurança inválida.' });
+      return jsonResponse({ ok: false, erro: 'PIN de segurança inválido.' });
     }
 
-    const nomeCliente = String(payload.nomeCliente || '').trim();
-    if (!nomeCliente) {
-      return jsonResponse({ ok: false, erro: 'Nome do cliente é obrigatório.' });
+    const acao = String(payload.acao || 'planilha').trim();
+
+    if (acao === 'autentique' || acao === 'completo') {
+      const apiKey = getAutentiqueKey();
+      if (!apiKey) {
+        return jsonResponse({
+          ok: false,
+          erro: 'Chave do Autentique não configurada. No Apps Script, abra Configurações do projeto → Propriedades de script e adicione AUTENTIQUE_API_KEY.',
+        });
+      }
+
+      const autentiqueRes = criarDocumentoAutentique(apiKey, payload);
+      let planilhaRes = null;
+
+      if (acao === 'completo' && payload.registroPlanilha) {
+        try {
+          const reg = Object.assign({}, payload.registroPlanilha);
+          const obsAtual = String(reg.observacao || '').trim();
+          const tag = `Autentique: ${autentiqueRes.documentId}`;
+          if (obsAtual.indexOf(autentiqueRes.documentId) === -1) {
+            reg.observacao = obsAtual ? `${obsAtual} | ${tag}` : tag;
+          }
+          planilhaRes = registrarNaPlanilha(reg);
+        } catch (errPlan) {
+          planilhaRes = {
+            ok: false,
+            erro: String(errPlan && errPlan.message ? errPlan.message : errPlan),
+          };
+        }
+      }
+
+      return jsonResponse({
+        ok: true,
+        autentique: autentiqueRes,
+        planilha: planilhaRes,
+      });
     }
 
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const sheet = ss.getSheetByName(NOME_ABA);
-    if (!sheet) {
-      return jsonResponse({ ok: false, erro: `Aba "${NOME_ABA}" não encontrada.` });
-    }
-
-    const dataAssinatura = parseDataIso(payload.dataAssinatura) || new Date();
-    const dataEvento = parseDataIso(payload.dataEvento);
-    const horario = String(payload.horario || '').trim();
-    const localEvento = String(payload.localEvento || '').trim();
-    const telefone = String(payload.telefone || '').trim();
-    const cpfCnpj = String(payload.cpfCnpj || '').trim();
-    const formaPagamento = String(payload.formaPagamento || '').trim() || 'PIX';
-    const valor = Number(payload.valor) || 0;
-    const recebido = Number(payload.recebido) || 0;
-    const jaPagou = Boolean(payload.jaPagou) || (valor > 0 && recebido >= valor);
-    const observacao = String(payload.observacao || '').trim();
-
-    let linha = !payload.permitirDuplicado ? buscarLinhaDuplicada(sheet, payload) : null;
-    const acao = linha ? 'atualizado' : 'criado';
-    if (!linha) {
-      linha = encontrarPrimeiraLinhaVazia(sheet);
-    }
-
-    sheet.getRange(linha, 1, 1, 10).setValues([[
-      nomeCliente,
-      dataAssinatura,
-      dataEvento,
-      horario,
-      localEvento,
-      telefone,
-      cpfCnpj,
-      formaPagamento,
-      valor,
-      recebido,
-    ]]);
-
-    const cellCheck = sheet.getRange(linha, 12);
-    cellCheck.insertCheckboxes();
-    cellCheck.setValue(jaPagou);
-
-    if (observacao) {
-      sheet.getRange(linha, 14).setValue(observacao);
-    }
-
-    sheet.getRange(linha, 2, 1, 2).setNumberFormat('dd/MM/yyyy');
-    sheet.getRange(linha, 4).setNumberFormat('@');
-    sheet.getRange(linha, 6, 1, 2).setNumberFormat('@');
-    sheet.getRange(linha, 9, 1, 2).setNumberFormat('"R$ "#,##0.00');
-
-    // Preserva fórmulas já existentes em K e M; preenche apenas se a linha estiver além do modelo (linha > 200).
-    if (!sheet.getRange(linha, 11).getFormula()) {
-      sheet.getRange(linha, 11).setFormula(`=IF(AND(I${linha}="",J${linha}=""),"",IF(L${linha}=TRUE,0,I${linha}-J${linha}))`);
-      sheet.getRange(linha, 11).setNumberFormat('"R$ "#,##0.00');
-    }
-    if (!sheet.getRange(linha, 13).getFormula()) {
-      sheet.getRange(linha, 13).setFormula(`=IF(I${linha}="","",IF(OR(L${linha}=TRUE,K${linha}<=0),"Pago",IF(J${linha}>0,"Parcial","Pendente")))`);
-    }
-
-    return jsonResponse({
-      ok: true,
-      acao,
-      linha,
-      cliente: nomeCliente,
-      valor,
-      recebido,
-      jaPagou,
-      aPagar: jaPagou ? 0 : Math.max(0, valor - recebido),
-    });
+    // Padrão v1: apenas registrar na planilha
+    return jsonResponse(registrarNaPlanilha(payload));
   } catch (err) {
     return jsonResponse({ ok: false, erro: String(err && err.message ? err.message : err) });
   } finally {

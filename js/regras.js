@@ -217,10 +217,10 @@ export function analisar(d) {
 
   // --------------------------------------------------- Passo 2: identificação
   if (!contratantes.length) {
-    add(NIVEIS.erro, 'Informe o nome de ao menos um contratante na Etapa 2.', 2, 'contratante-nome');
+    add(NIVEIS.erro, 'Informe o nome de ao menos um contratante.', 2, 'contratante-nome');
   }
   if (!contratados.length) {
-    add(NIVEIS.erro, 'Informe ao menos um profissional contratado na Etapa 6.', 6, 'contratados');
+    add(NIVEIS.erro, 'Informe ao menos um profissional contratado na equipe.', 4, 'contratados');
   }
 
   contratantes.forEach((p) => {
@@ -235,18 +235,18 @@ export function analisar(d) {
       add(NIVEIS.atencao, `${p.nome}: o e-mail informado parece incompleto.`, 2, 'contratante-email');
     }
     if (!p.endereco) {
-      add(NIVEIS.atencao, `${p.nome}: endereço não informado — recomendável para qualificação jurídica e eventual cobrança.`, 2, 'contratante-endereco');
+      add(NIVEIS.atencao, `${p.nome}: endereço não informado — recomendável para qualificação jurídica.`, 2, 'contratante-endereco');
     }
     if (!p.telefone && !p.email) {
-      add(NIVEIS.atencao, `${p.nome}: informe telefone/WhatsApp ou e-mail para constar como canal oficial de comunicação.`, 2, 'contratante-telefone');
+      add(NIVEIS.atencao, `${p.nome}: informe WhatsApp ou e-mail para facilitar o envio do link.`, 2, 'contratante-telefone');
     }
   });
 
   contratados.forEach((p) => {
     if (!p.cpf) {
-      add(NIVEIS.atencao, `${p.nome} (Contratado): CPF ainda não preenchido nos dados fixos dos profissionais.`, 6, 'contratados');
+      add(NIVEIS.atencao, `${p.nome} (Contratado): CPF ainda não preenchido nos dados fixos da equipe.`, 4, 'contratados');
     } else if (!documentoValido(p.cpf)) {
-      add(NIVEIS.erro, `${p.nome} (Contratado): o CPF informado não é válido.`, 6, 'contratados');
+      add(NIVEIS.erro, `${p.nome} (Contratado): o CPF informado não é válido.`, 4, 'contratados');
     }
   });
 
@@ -254,39 +254,39 @@ export function analisar(d) {
     add(NIVEIS.atencao, `${p.nome} é menor de 18 anos na data da assinatura: o contrato exige assistência do responsável legal (art. 4º do Código Civil). A cláusula e a linha de assinatura extra foram incluídas automaticamente.`, 2, 'contratante-nascimento');
   });
 
-  // --------------------------------------------------- Passo 3: evento e locais
+  // --------------------------------------------------- Passo 3: evento, locais e valores
   const evento = d.dataEvento;
   const hoje = new Date().toISOString().slice(0, 10);
   if (!evento) {
-    add(NIVEIS.erro, 'Informe a data do evento na Etapa 3.', 3, 'dataEvento');
+    add(NIVEIS.erro, 'Informe a data do evento.', 3, 'dataEvento');
   } else if (evento < hoje) {
     add(NIVEIS.atencao, 'A data do evento informada já passou. Confirme se o ano está correto.', 3, 'dataEvento');
   }
 
   // Validação de local específico por modalidade
   if (tipo === 'making_of' && !d.localMakingOf) {
-    add(NIVEIS.atencao, 'Informe o local do Making Of (salão, hotel, residência ou espaço) na Etapa 3.', 3, 'localMakingOf');
+    add(NIVEIS.atencao, 'Informe o local do Making Of (salão, hotel, residência ou espaço).', 3, 'localMakingOf');
   } else if (tipo === 'cerimonia' && !d.localCerimonia) {
-    add(NIVEIS.atencao, 'Informe o local da cerimônia na Etapa 3.', 3, 'localCerimonia');
+    add(NIVEIS.atencao, 'Informe o local da cerimônia.', 3, 'localCerimonia');
   } else if (tipo === 'festa' && !d.localFesta) {
-    add(NIVEIS.atencao, 'Informe o local da festa/evento na Etapa 3.', 3, 'localFesta');
+    add(NIVEIS.atencao, 'Informe o local da festa/evento.', 3, 'localFesta');
   } else if (tipo === 'corporativo' && !d.localEventoCorp) {
-    add(NIVEIS.atencao, 'Informe o local do evento corporativo na Etapa 3.', 3, 'localEventoCorp');
+    add(NIVEIS.atencao, 'Informe o local do evento corporativo.', 3, 'localEventoCorp');
   } else if (tipo === 'casamento' && !d.localCerimonia && !d.localFesta) {
-    add(NIVEIS.atencao, 'Informe o local da cerimônia e/ou da festa na Etapa 3.', 3, 'localCerimonia');
+    add(NIVEIS.atencao, 'Informe o local da cerimônia e/ou da festa.', 3, 'localCerimonia');
   }
 
   if (d.horaInicio && d.horaFim) {
     const dur = calcularDuracaoHoras(d.horaInicio, d.horaFim);
     if (dur && dur.horas === 0) {
-      add(NIVEIS.erro, 'O horário de término não pode ser exatamente igual ao horário de início.', 3, 'horaFim');
+      add(NIVEIS.erro, 'O horário de término não pode ser igual ao horário de início.', 3, 'horaFim');
     } else if (dur && dur.horas > 16) {
-      add(NIVEIS.atencao, `O intervalo entre início e término soma ${dur.horas.toString().replace('.', ',')} horas. Confira se os horários de início e término estão corretos.`, 3, 'horaFim');
+      add(NIVEIS.atencao, `O intervalo entre início e término soma ${dur.horas.toString().replace('.', ',')} horas. Confira se os horários estão corretos.`, 3, 'horaFim');
     } else if (dur && dur.viraNoite) {
       add(NIVEIS.info, `Como o término (${d.horaFim}) é após a meia-noite, o contrato registra que o encerramento ocorre na madrugada do dia seguinte.`, 3, 'horaFim');
     }
     if (dur && dur.horas > 0 && d.horasTotais && Math.abs(dur.horas - num(d.horasTotais)) > 0.01) {
-      add(NIVEIS.atencao, `O intervalo de ${d.horaInicio} às ${d.horaFim} corresponde a ${dur.horas.toString().replace('.', ',')} h, mas o total contratado está preenchido como ${d.horasTotais} h.`, 3, 'horasTotais');
+      add(NIVEIS.atencao, `O intervalo de ${d.horaInicio} às ${d.horaFim} corresponde a ${dur.horas.toString().replace('.', ',')} h, mas o total está preenchido como ${d.horasTotais} h.`, 3, 'horasTotais');
     }
   }
 
@@ -294,67 +294,67 @@ export function analisar(d) {
     add(NIVEIS.atencao, 'Nenhuma forma de entrega está marcada (Stories ou Google Drive). O contrato fica sem entregável principal definido.', 3, 'incluiStories');
   }
 
-  // --------------------------------------------------- Passo 4: valores
-  if (!s.total) add(NIVEIS.erro, 'Informe o valor total do contrato na Etapa 4.', 4, 'valorTotal');
-  if (d.temEntrada && s.entrada <= 0) add(NIVEIS.atencao, 'Você marcou que há entrada, mas o valor da entrada está zerado.', 4, 'entrada');
-  if (s.entrada > s.total && s.total > 0) add(NIVEIS.erro, 'O valor da entrada é maior que o valor total do contrato.', 4, 'entrada');
+  // --------------------------------------------------- Passo 3: valores
+  if (!s.total) add(NIVEIS.erro, 'Informe o valor total do contrato.', 3, 'valorTotal');
+  if (d.temEntrada && s.entrada <= 0) add(NIVEIS.atencao, 'Você marcou que há entrada, mas o valor da entrada está zerado.', 3, 'entrada');
+  if (s.entrada > s.total && s.total > 0) add(NIVEIS.erro, 'O valor da entrada é maior que o valor total do contrato.', 3, 'entrada');
 
   if (s.entradaAlta && !s.pagamentoIntegral) {
-    add(NIVEIS.info, `A entrada representa ${formatarPct(s.percentualEntrada)} do total (acima de 30%). Foi incluída automaticamente a cláusula de sinal/arras (arts. 417 a 420 do Código Civil).`, 4, 'entrada');
+    add(NIVEIS.info, `A entrada representa ${formatarPct(s.percentualEntrada)} do total (acima de 30%). Foi incluída automaticamente a cláusula de sinal/arras (arts. 417 a 420 do Código Civil).`, 3, 'entrada');
   }
   if (s.pagamentoIntegral) {
-    add(NIVEIS.info, 'Pagamento integral antecipado detectado: a cláusula de saldo foi substituída por quitação total.', 4, 'entrada');
+    add(NIVEIS.info, 'Pagamento integral antecipado detectado: a cláusula de saldo foi substituída por quitação total.', 3, 'entrada');
   }
   if (d.temEntrada && !d.entradaPaga && !d.dataEntrada) {
-    add(NIVEIS.atencao, 'A entrada ainda não foi paga e está sem data limite de vencimento na Etapa 4.', 4, 'dataEntrada');
+    add(NIVEIS.atencao, 'A entrada ainda não foi paga e está sem data limite de vencimento.', 3, 'dataEntrada');
   }
   if (!s.semEntrada && !d.dataSaldo && !s.pagamentoIntegral) {
-    add(NIVEIS.atencao, 'Informe a data limite para o pagamento do saldo restante na Etapa 4.', 4, 'dataSaldo');
+    add(NIVEIS.atencao, 'Informe a data limite para o pagamento do saldo restante.', 3, 'dataSaldo');
   }
   if (evento && d.dataSaldo && d.dataSaldo > evento) {
-    add(NIVEIS.atencao, 'A data limite do saldo é posterior à data do evento. O recomendável é receber antes da cobertura.', 4, 'dataSaldo');
+    add(NIVEIS.atencao, 'A data limite do saldo é posterior à data do evento. O recomendável é receber antes da cobertura.', 3, 'dataSaldo');
   }
   if (d.permiteHoraExtra && num(d.valorHoraExtra) <= 0) {
-    add(NIVEIS.atencao, 'Horas extras estão habilitadas, mas o valor da hora adicional está zerado.', 4, 'valorHoraExtra');
+    add(NIVEIS.atencao, 'Horas extras estão habilitadas, mas o valor da hora adicional está zerado.', 3, 'valorHoraExtra');
   }
 
-  // --------------------------------------------------- Passo 5: cláusulas e prazos
+  // --------------------------------------------------- Passo 3: cláusulas e prazos (avançado)
   if (evento && d.exigeCredenciais && d.dataCredenciais && d.dataCredenciais > evento) {
-    add(NIVEIS.atencao, 'A data de envio das credenciais do Instagram está posterior ao evento.', 5, 'dataCredenciais');
+    add(NIVEIS.atencao, 'A data de envio das credenciais do Instagram está posterior ao evento.', 3, 'dataCredenciais');
   }
   if (d.incluiCancelamento) {
     const ret = num(d.percentualRetencao);
     if (ret > 50) {
-      add(NIVEIS.atencao, `Retenção de ${ret}% em caso de cancelamento pode ser considerada abusiva pelo CDC (art. 51, IV). Recomenda-se entre 20% e 30%.`, 5, 'percentualRetencao');
+      add(NIVEIS.atencao, `Retenção de ${ret}% em caso de cancelamento pode ser considerada abusiva pelo CDC (art. 51, IV). Recomenda-se entre 20% e 30%.`, 3, 'percentualRetencao');
     }
-    if (ret <= 0) add(NIVEIS.atencao, 'A cláusula de cancelamento está ativa com retenção de 0% (cancelamento sem custo).', 5, 'percentualRetencao');
+    if (ret <= 0) add(NIVEIS.atencao, 'A cláusula de cancelamento está ativa com retenção de 0% (cancelamento sem custo).', 3, 'percentualRetencao');
   } else {
-    add(NIVEIS.atencao, 'A cláusula de cancelamento está desmarcada. Sem ela, eventuais desistências geram insegurança sobre devolução de valores.', 5, 'incluiCancelamento');
+    add(NIVEIS.atencao, 'A cláusula de cancelamento está desmarcada. Sem ela, eventuais desistências geram insegurança sobre devolução de valores.', 3, 'incluiCancelamento');
   }
 
   if (num(d.percentualRemarcacao) > 50 && d.permiteRemarcacao) {
-    add(NIVEIS.atencao, 'A taxa de 2ª remarcação está acima de 50% do contrato, o que pode ser questionado pelo consumidor.', 5, 'percentualRemarcacao');
+    add(NIVEIS.atencao, 'A taxa de 2ª remarcação está acima de 50% do contrato, o que pode ser questionado pelo consumidor.', 3, 'percentualRemarcacao');
   }
 
   if (d.exigeCredenciais && !d.incluiLgpd) {
-    add(NIVEIS.info, 'Como haverá acesso à senha do Instagram do cliente, recomenda-se manter a cláusula de LGPD ativada.', 5, 'incluiLgpd');
+    add(NIVEIS.info, 'Como haverá acesso à senha do Instagram do cliente, recomenda-se manter a cláusula de LGPD ativada.', 3, 'incluiLgpd');
   }
   if (d.incluiDrive && num(d.prazoArmazenamento) < 1) {
-    add(NIVEIS.atencao, 'O prazo de disponibilidade do link do Drive está menor que 1 mês.', 5, 'prazoArmazenamento');
+    add(NIVEIS.atencao, 'O prazo de disponibilidade do link do Drive está menor que 1 mês.', 3, 'prazoArmazenamento');
   }
   if (!d.autorizaPortfolio) {
-    add(NIVEIS.info, 'Uso em portfólio desmarcado: incluída cláusula garantindo sigilo e vedação de uso publicitário das imagens.', 5, 'autorizaPortfolio');
+    add(NIVEIS.info, 'Uso em portfólio desmarcado: incluída cláusula garantindo sigilo e vedação de uso publicitário das imagens.', 3, 'autorizaPortfolio');
   }
   if (d.contratoADistancia) {
-    add(NIVEIS.info, 'Contrato fechado a distância: incluída cláusula de direito de arrependimento em 7 dias (art. 49 do CDC).', 5, 'contratoADistancia');
+    add(NIVEIS.info, 'Contrato fechado a distância: incluída cláusula de direito de arrependimento em 7 dias (art. 49 do CDC).', 3, 'contratoADistancia');
   }
 
-  // --------------------------------------------------- Passo 6: assinatura
+  // --------------------------------------------------- Passo 4: assinatura
   if (d.dataAssinatura && evento && d.dataAssinatura > evento) {
-    add(NIVEIS.erro, 'A data de assinatura do contrato é posterior à data do evento.', 6, 'dataAssinatura');
+    add(NIVEIS.erro, 'A data de assinatura do contrato é posterior à data do evento.', 4, 'dataAssinatura');
   }
   if (!d.localAssinatura) {
-    add(NIVEIS.info, 'Informe a cidade de assinatura na Etapa 6 para formalizar o fecho do contrato.', 6, 'localAssinatura');
+    add(NIVEIS.info, 'Informe a cidade de assinatura para formalizar o fecho do contrato.', 4, 'localAssinatura');
   }
 
   const ordem = { erro: 0, atencao: 1, info: 2 };

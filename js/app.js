@@ -1,25 +1,35 @@
-// Lógica do Gerador de Contratos: fluxo guiado passo a passo, modalidades de
-// contrato, pessoas dinâmicas com máscara de CPF/CNPJ e telefone, cálculo de
-// duração de evento (incluindo virada de meia-noite), auditoria jurídica com
-// navegação direta ao campo e exportação em PDF A4 / resumo WhatsApp.
+// Contratos Essencel — Fluxo mobile-first em 4 passos com:
+// - Cola rápida do WhatsApp + Busca automática ViaCEP
+// - Atalhos de entrada (Sem entrada, 30%, 50%, 100%) e vencimento automático
+// - Integração direta com Autentique API v2 + Planilha "Serviços - Essencel"
+// - Link mágico de ativação (#conectar=...) para celular da Raiany
 
-import { montarContrato, cabecalhoPdf, nomeArquivo, listaClausulas, resumoWhatsApp } from './contrato.js?v=6';
-import { gerarPdf } from './pdf.js?v=6';
-import { formatarMoeda, dataCurta } from './extenso.js?v=6';
-import { analisar, situacoes, formatarPct, NIVEIS, MODALIDADES, calcularDuracaoHoras, documentoValido, tipoDocumento } from './regras.js?v=6';
+import { montarContrato, cabecalhoPdf, nomeArquivo, listaClausulas, resumoWhatsApp, montarMensagemWhatsAppLink } from './contrato.js?v=7';
+import { gerarPdf, gerarPdfBase64 } from './pdf.js?v=7';
+import { formatarMoeda, dataCurta, formatarHora } from './extenso.js?v=7';
+import { analisar, situacoes, formatarPct, NIVEIS, MODALIDADES, calcularDuracaoHoras, documentoValido, tipoDocumento } from './regras.js?v=7';
 import {
   carregarConfigPlanilha,
   salvarConfigPlanilha,
   urlPlanilhaValida,
   enviarParaPlanilha,
+  enviarParaAutentiqueEPlanilha,
   testarConexaoPlanilha,
   carregarCodigoAppsScript,
-} from './planilha.js?v=6';
+  gerarLinkAtivacaoCelular,
+  importarConfiguracaoDoHash,
+} from './planilha.js?v=7';
 
 const CHAVE = 'gerador-contratos:v3';
 const CHAVE_LEGADA = 'gerador-contratos:v2';
 
-// Dados fixos dos profissionais contratados.
+const TITULOS_PASSO = {
+  1: 'Tipo de evento',
+  2: 'Dados do cliente',
+  3: 'Evento e valores',
+  4: 'Conferir e enviar',
+};
+
 const CONTRATADOS_PADRAO = [
   {
     nome: 'Luis Augusto Paiva',
@@ -43,10 +53,9 @@ const CONTRATADOS_PADRAO = [
 
 const PESSOA_VAZIA = {
   nome: '', nacionalidade: 'brasileira', nascimento: '', cpf: '', representante: '',
-  telefone: '', email: '', endereco: '', numero: '', bairro: '', cidade: '', genero: 'm',
+  telefone: '', email: '', cep: '', endereco: '', numero: '', bairro: '', cidade: '', genero: 'm',
 };
 
-// Exemplos realistas para cada modalidade de contrato (com CPF/CNPJ válidos no dígito verificador)
 const EXEMPLOS_POR_MODALIDADE = {
   casamento: {
     tipoContrato: 'casamento',
@@ -57,6 +66,7 @@ const EXEMPLOS_POR_MODALIDADE = {
       nome: 'Mariana Costa Alencar',
       nacionalidade: 'brasileira',
       cpf: '529.982.247-25',
+      cep: '37160-000',
       endereco: 'Rua das Acácias',
       numero: '240',
       bairro: 'Jardim Bela Vista',
@@ -64,22 +74,24 @@ const EXEMPLOS_POR_MODALIDADE = {
       telefone: '(35) 99812-3456',
       email: 'mariana.alencar@exemplo.com',
     }],
-    dataEvento: '2026-12-12',
-    localMakingOf: 'no Studio Beleza Real',
-    localCerimonia: 'na Igreja Matriz Nossa Senhora do Carmo',
-    localFesta: 'no Espaço Villa Imperial',
+    dataEvento: '2027-02-20',
+    localMakingOf: 'Studio Beleza Real',
+    localCerimonia: 'Igreja Matriz Nossa Senhora do Carmo',
+    localFesta: 'Espaço Villa Imperial',
     horaInicio: '14:00',
     horaFim: '20:00',
     horasTotais: 6,
     valorTotal: 660,
+    temEntrada: true,
+    entradaPaga: true,
     entrada: 200,
     formaEntrada: 'PIX',
-    dataSaldo: '2026-12-11',
-    dataCredenciais: '2026-12-11',
+    dataSaldo: '2027-02-19',
+    dataCredenciais: '2027-02-19',
     valorHoraExtra: 80,
     localAssinatura: 'Campos Gerais/MG',
     dataAssinatura: new Date().toISOString().slice(0, 10),
-    composicaoValor: '5 (cinco) horas de cobertura base por R$ 580,00 e 1 (uma) hora adicional contratada por R$ 80,00 para cobrir o making of da noiva',
+    composicaoValor: '5 (cinco) horas de cobertura base por R$ 580,00 e 1 (uma) hora adicional por R$ 80,00',
   },
   making_of: {
     tipoContrato: 'making_of',
@@ -97,23 +109,24 @@ const EXEMPLOS_POR_MODALIDADE = {
       telefone: '(35) 99744-1122',
       email: 'beatriz.mendes@exemplo.com',
     }],
-    dataEvento: '2026-12-05',
+    dataEvento: '2027-01-16',
     detalheMakingOf: 'da noiva',
-    localMakingOf: 'no Salão Maison Glamour (Centro)',
+    localMakingOf: 'Salão Maison Glamour',
     localCerimonia: '',
     localFesta: '',
     horaInicio: '11:00',
     horaFim: '14:00',
     horasTotais: 3,
     valorTotal: 380,
+    temEntrada: true,
+    entradaPaga: true,
     entrada: 120,
     formaEntrada: 'PIX',
-    dataSaldo: '2026-12-04',
-    dataCredenciais: '2026-12-04',
+    dataSaldo: '2027-01-15',
+    dataCredenciais: '2027-01-15',
     valorHoraExtra: 80,
     localAssinatura: 'Campos Gerais/MG',
     dataAssinatura: new Date().toISOString().slice(0, 10),
-    composicaoValor: 'pacote exclusivo de 3 (três) horas para cobertura de making of e bastidores da preparação',
   },
   cerimonia: {
     tipoContrato: 'cerimonia',
@@ -121,7 +134,7 @@ const EXEMPLOS_POR_MODALIDADE = {
     servico: 'Story Maker',
     eventoDescricao: 'na cerimônia de casamento',
     contratantes: [{
-      nome: 'Lucas Ferreira e Camila Rocha',
+      nome: 'Lucas Ferreira',
       nacionalidade: 'brasileiro',
       cpf: '529.982.247-25',
       endereco: 'Rua São José',
@@ -129,24 +142,25 @@ const EXEMPLOS_POR_MODALIDADE = {
       bairro: 'Centro',
       cidade: 'Alfenas/MG',
       telefone: '(35) 99911-2233',
-      email: 'lucas.camila@exemplo.com',
+      email: 'lucas.ferreira@exemplo.com',
     }],
-    dataEvento: '2026-11-28',
+    dataEvento: '2027-01-23',
     localMakingOf: '',
-    localCerimonia: 'na Capela Santa Helena',
+    localCerimonia: 'Capela Santa Helena',
     localFesta: '',
     horaInicio: '16:00',
     horaFim: '19:00',
     horasTotais: 3,
     valorTotal: 400,
+    temEntrada: true,
+    entradaPaga: true,
     entrada: 150,
     formaEntrada: 'PIX',
-    dataSaldo: '2026-11-27',
-    dataCredenciais: '2026-11-27',
+    dataSaldo: '2027-01-22',
+    dataCredenciais: '2027-01-22',
     valorHoraExtra: 80,
     localAssinatura: 'Alfenas/MG',
     dataAssinatura: new Date().toISOString().slice(0, 10),
-    composicaoValor: 'cobertura dedicada de 3 (três) horas para a cerimônia religiosa e cumprimentos no local',
   },
   festa: {
     tipoContrato: 'festa',
@@ -164,23 +178,24 @@ const EXEMPLOS_POR_MODALIDADE = {
       telefone: '(35) 99877-5544',
       email: 'fernanda.souza@exemplo.com',
     }],
-    dataEvento: '2026-12-19',
+    dataEvento: '2027-02-13',
     detalheFesta: 'aniversário de 15 anos de Sofia',
-    localFesta: 'no Buffet Solar das Palmeiras',
+    localFesta: 'Buffet Solar das Palmeiras',
     localCerimonia: '',
     localMakingOf: '',
     horaInicio: '20:00',
     horaFim: '01:00',
     horasTotais: 5,
     valorTotal: 580,
+    temEntrada: true,
+    entradaPaga: true,
     entrada: 200,
     formaEntrada: 'PIX',
-    dataSaldo: '2026-12-18',
-    dataCredenciais: '2026-12-18',
+    dataSaldo: '2027-02-12',
+    dataCredenciais: '2027-02-12',
     valorHoraExtra: 80,
     localAssinatura: 'Pouso Alegre/MG',
     dataAssinatura: new Date().toISOString().slice(0, 10),
-    composicaoValor: '5 (cinco) horas de cobertura social durante a recepção, valsa, brinde e pista de dança',
   },
   corporativo: {
     tipoContrato: 'corporativo',
@@ -199,30 +214,33 @@ const EXEMPLOS_POR_MODALIDADE = {
       telefone: '(35) 99123-9876',
       email: 'contato@cafenegocios.com.br',
     }],
-    dataEvento: '2026-12-03',
-    detalheCorp: 'Encontro Regional de Inovação e Liderança 2026',
-    localEventoCorp: 'no Auditório do Centro Empresarial Sul',
+    dataEvento: '2027-02-05',
+    detalheCorp: 'Encontro Regional de Liderança',
+    localEventoCorp: 'Auditório do Centro Empresarial Sul',
     localCerimonia: '',
     localFesta: '',
     horaInicio: '08:30',
     horaFim: '12:30',
     horasTotais: 4,
     valorTotal: 550,
+    temEntrada: true,
+    entradaPaga: true,
     entrada: 200,
     formaEntrada: 'PIX',
-    dataSaldo: '2026-12-02',
-    dataCredenciais: '2026-12-02',
+    dataSaldo: '2027-02-04',
+    dataCredenciais: '2027-02-04',
     valorHoraExtra: 90,
     localAssinatura: 'Varginha/MG',
     dataAssinatura: new Date().toISOString().slice(0, 10),
-    composicaoValor: '4 (quatro) horas de cobertura mobile institucional para stories em tempo real e banco de imagens verticais',
   },
 };
 
 const form = document.getElementById('form');
 const previa = document.getElementById('previa');
 const painelAvisos = document.getElementById('avisos');
-const painelRevisao = document.getElementById('revisao-checklist');
+const painelErros = document.getElementById('revisao-erros');
+const painelDicas = document.getElementById('revisao-dicas');
+const detalhesDicas = document.getElementById('detalhes-dicas');
 const painelObs = document.getElementById('observacoes');
 const listas = {
   contratantes: document.getElementById('lista-contratantes'),
@@ -232,8 +250,77 @@ const listas = {
 let passoAtual = 1;
 let observacoes = {};
 let ultimosDados = null;
+let dataSaldoEditadaManual = false;
+let selecionadosAutentique = { contratados: null }; // null = padrão (Raiany marcada)
+let gerandoAutentique = false;
 
-// ---------------------------------------------------- Máscaras de formatação
+// ------------------------------------------------------------ Helpers Gerais
+
+function escapar(s) {
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function comNegrito(s) {
+  return escapar(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+}
+
+async function copiarTexto(texto) {
+  try {
+    await navigator.clipboard.writeText(texto);
+  } catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = texto;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+  }
+}
+
+let toastTimer = null;
+
+function mostrarToast(texto, tipo = 'info') {
+  const toast = document.getElementById('toast-planilha');
+  if (!toast) return;
+  toast.textContent = texto;
+  toast.className = `toast-planilha visivel ${tipo}`;
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.classList.remove('visivel');
+  }, tipo === 'erro' ? 4500 : 2600);
+}
+
+function definirFeedback(elId, texto, tipo) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  if (!texto) {
+    el.textContent = '';
+    el.className = 'planilha-feedback oculto';
+    return;
+  }
+  el.textContent = texto;
+  el.className = `planilha-feedback ${tipo}`;
+}
+
+function somarDiasIso(iso, dias) {
+  if (!iso) return '';
+  const base = new Date(`${iso}T12:00:00`);
+  if (isNaN(base)) return '';
+  base.setDate(base.getDate() + dias);
+  return base.toISOString().slice(0, 10);
+}
+
+function limparTelefoneWhatsApp(tel) {
+  const d = String(tel || '').replace(/\D/g, '');
+  if (!d) return '';
+  if (d.startsWith('55') && d.length >= 12) return d;
+  if (d.length === 10 || d.length === 11) return `55${d}`;
+  return d;
+}
+
+// ------------------------------------------------------------------ Máscaras
 
 function formatarCpfCnpj(valor) {
   const digitos = String(valor || '').replace(/\D/g, '').slice(0, 14);
@@ -260,7 +347,142 @@ function formatarTelefone(valor) {
   return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
 }
 
+function formatarCep(valor) {
+  const d = String(valor || '').replace(/\D/g, '').slice(0, 8);
+  if (d.length <= 5) return d;
+  return `${d.slice(0, 5)}-${d.slice(5)}`;
+}
+
+// ------------------------------------------------------- Busca CEP (ViaCEP)
+
+async function buscarCep(elPessoa, cepRaw) {
+  const d = String(cepRaw || '').replace(/\D/g, '');
+  const statusEl = elPessoa.querySelector('[data-status-cep]');
+  if (d.length !== 8) {
+    if (statusEl) { statusEl.textContent = ''; statusEl.className = 'status-cep'; }
+    return;
+  }
+  if (statusEl) { statusEl.textContent = 'Buscando...'; statusEl.className = 'status-cep'; }
+  try {
+    const resp = await fetch(`https://viacep.com.br/ws/${d}/json/`);
+    if (!resp.ok) throw new Error('Falha na consulta');
+    const json = await resp.json();
+    if (json.erro) {
+      if (statusEl) { statusEl.textContent = 'CEP não encontrado'; statusEl.className = 'status-cep erro'; }
+      return;
+    }
+    const setSeVazio = (campo, valor) => {
+      const inp = elPessoa.querySelector(`[data-campo="${campo}"]`);
+      if (inp && valor) inp.value = valor;
+    };
+    setSeVazio('endereco', json.logradouro);
+    setSeVazio('bairro', json.bairro);
+    setSeVazio('cidade', json.localidade && json.uf ? `${json.localidade}/${json.uf}` : json.localidade);
+    if (statusEl) { statusEl.textContent = 'Endereço preenchido'; statusEl.className = 'status-cep ok'; }
+    atualizar();
+  } catch (err) {
+    if (statusEl) { statusEl.textContent = 'Sem internet p/ CEP'; statusEl.className = 'status-cep erro'; }
+  }
+}
+
+// ------------------------------------------------ Cola rápida do WhatsApp
+
+export function extrairDadosWhatsApp(textoBruto) {
+  const texto = String(textoBruto || '').trim();
+  const resultado = {};
+  if (!texto) return resultado;
+
+  // E-mail
+  const mEmail = texto.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+  if (mEmail) resultado.email = mEmail[0].trim();
+
+  // CNPJ (14 dígitos formatados ou contínuos)
+  const mCnpj = texto.match(/\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/);
+  if (mCnpj) {
+    resultado.cpf = formatarCpfCnpj(mCnpj[0]);
+  } else {
+    // CPF (11 dígitos formatados ou isolados)
+    const mCpfFmt = texto.match(/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/);
+    if (mCpfFmt) {
+      resultado.cpf = formatarCpfCnpj(mCpfFmt[0]);
+    } else {
+      const mCpfLabel = texto.match(/cpf[:\s-]*([\d.\s-]{11,15})/i);
+      if (mCpfLabel) {
+        const d = mCpfLabel[1].replace(/\D/g, '');
+        if (d.length === 11) resultado.cpf = formatarCpfCnpj(d);
+      } else {
+        const m11 = texto.match(/(?<!\d)(\d{11})(?!\d)/);
+        if (m11) resultado.cpf = formatarCpfCnpj(m11[1]);
+      }
+    }
+  }
+
+  // CEP (5-3 ou rotulado)
+  const mCep = texto.match(/\b(\d{5}-\d{3})\b/) || texto.match(/cep[:\s-]*(\d{8})\b/i);
+  if (mCep) resultado.cep = formatarCep(mCep[1]);
+
+  // Telefone / WhatsApp
+  const candidatosTel = [...texto.matchAll(/(?:\+?55\s?)?(?:\(?\d{2}\)?\s?)(?:9?\d{4}[-\s]?\d{4})/g)];
+  for (const m of candidatosTel) {
+    const digitos = m[0].replace(/\D/g, '');
+    const cpfDig = (resultado.cpf || '').replace(/\D/g, '');
+    if (cpfDig && digitos === cpfDig) continue;
+    resultado.telefone = formatarTelefone(digitos.startsWith('55') && digitos.length >= 12 ? digitos.slice(2) : digitos);
+    break;
+  }
+
+  // Linhas para Nome e Endereço
+  const linhas = texto.split(/\r?\n+/).map((l) => l.trim()).filter(Boolean);
+
+  for (const linha of linhas) {
+    const mNomeRotulo = linha.match(/^(?:nome|cliente|contratante|raz[aã]o\s+social)[:\s-]+(.+)$/i);
+    if (mNomeRotulo && mNomeRotulo[1].trim().length >= 3) {
+      resultado.nome = mNomeRotulo[1].trim();
+      break;
+    }
+  }
+
+  if (!resultado.nome) {
+    for (const linha of linhas) {
+      if (/^(cpf|cnpj|e-?mail|tel|whats|cel|fone|cep|end|rua|av|data|hora|local|valor|pix)/i.test(linha)) continue;
+      if (/@/.test(linha)) continue;
+      const semRotulo = linha.replace(/^[-•*]\s*/, '').trim();
+      const temLetras = (semRotulo.match(/[A-Za-zÀ-ÿ]/g) || []).length >= 5;
+      const poucosNumeros = (semRotulo.match(/\d/g) || []).length <= 1;
+      if (temLetras && poucosNumeros && semRotulo.split(/\s+/).length >= 2) {
+        resultado.nome = semRotulo;
+        break;
+      }
+    }
+  }
+
+  for (const linha of linhas) {
+    const mEnd = linha.match(/^(?:end(?:ere[cç]o)?|rua|av\.?|avenida|pra[cç]a)[:\s-]*([^\n]+)$/i);
+    if (mEnd) {
+      const brutoEnd = linha.replace(/^end(?:ere[cç]o)?[:\s-]*/i, '').trim();
+      const mNum = brutoEnd.match(/,\s*(?:n[º°o.]?\s*)?(\d+[A-Za-z]?)\b/i) || brutoEnd.match(/\s+(?:n[º°o.]?\s*)(\d+[A-Za-z]?)\b/i);
+      if (mNum) {
+        resultado.numero = mNum[1];
+        resultado.endereco = brutoEnd.slice(0, mNum.index).replace(/,\s*$/, '').trim();
+      } else {
+        resultado.endereco = brutoEnd;
+      }
+      break;
+    }
+  }
+
+  return resultado;
+}
+
 // ------------------------------------------------------------------ Pessoas
+
+function sincronizarBotoesTratamento(el) {
+  const sel = el.querySelector('[data-campo="nacionalidade"]');
+  if (!sel) return;
+  el.querySelectorAll('[data-tratamento]').forEach((btn) => {
+    btn.classList.toggle('ativo', btn.dataset.tratamento === sel.value);
+  });
+}
 
 function atualizarEstadoDocPessoa(el) {
   const inputCpf = el.querySelector('[data-campo="cpf"]');
@@ -268,21 +490,17 @@ function atualizarEstadoDocPessoa(el) {
   const blocoRep = el.querySelector('[data-bloco-representante]');
   const blocoNasc = el.querySelector('[data-bloco-nascimento]');
   const blocoNac = el.querySelector('[data-bloco-nacionalidade]');
+  const blocoExtras = el.querySelector('[data-bloco-extras-pessoa]');
   if (!inputCpf) return;
 
   const limpo = inputCpf.value.replace(/\D/g, '');
   const ehCnpj = limpo.length > 11;
   const modCorp = form.elements.tipoContrato?.value === 'corporativo';
 
-  if (blocoRep) {
-    blocoRep.classList.toggle('oculto', !(ehCnpj || modCorp));
-  }
-  if (blocoNasc) {
-    blocoNasc.classList.toggle('oculto', ehCnpj);
-  }
-  if (blocoNac) {
-    blocoNac.classList.toggle('oculto', ehCnpj);
-  }
+  if (blocoRep) blocoRep.classList.toggle('oculto', !(ehCnpj || modCorp));
+  if (blocoNasc) blocoNasc.classList.toggle('oculto', ehCnpj);
+  if (blocoNac) blocoNac.classList.toggle('oculto', ehCnpj);
+  if (blocoExtras && (ehCnpj || modCorp)) blocoExtras.open = true;
 
   if (!statusEl) return;
   if (!limpo) {
@@ -335,10 +553,33 @@ function criarPessoa(tipo, dados) {
     });
   }
 
+  const inputCep = el.querySelector('[data-campo="cep"]');
+  if (inputCep) {
+    inputCep.addEventListener('input', () => {
+      inputCep.value = formatarCep(inputCep.value);
+      if (inputCep.value.replace(/\D/g, '').length === 8) {
+        buscarCep(el, inputCep.value);
+      }
+    });
+  }
+
+  el.querySelectorAll('[data-tratamento]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const sel = el.querySelector('[data-campo="nacionalidade"]');
+      if (!sel) return;
+      sel.value = btn.dataset.tratamento;
+      sincronizarBotoesTratamento(el);
+      atualizar();
+    });
+  });
+
   el.querySelector('[data-remover]').addEventListener('click', () => {
     if (listas[tipo].querySelectorAll('.pessoa').length <= 1) {
       el.querySelectorAll('input, select').forEach((i) => { i.value = ''; });
+      const selNac = el.querySelector('[data-campo="nacionalidade"]');
+      if (selNac) selNac.value = 'brasileira';
       atualizarEstadoDocPessoa(el);
+      sincronizarBotoesTratamento(el);
     } else {
       el.remove();
     }
@@ -350,13 +591,15 @@ function criarPessoa(tipo, dados) {
   el.addEventListener('change', atualizar);
   listas[tipo].appendChild(el);
   atualizarEstadoDocPessoa(el);
+  sincronizarBotoesTratamento(el);
   renumerar(tipo);
 }
 
 function renumerar(tipo) {
-  const rotulo = tipo === 'contratantes' ? 'Contratante' : 'Profissional Contratado(a)';
+  const rotulo = tipo === 'contratantes' ? 'Cliente' : 'Profissional';
   listas[tipo].querySelectorAll('.pessoa').forEach((el, i) => {
-    el.querySelector('.pessoa-titulo').textContent = `${rotulo} ${i + 1}`;
+    const t = el.querySelector('.pessoa-titulo');
+    if (t) t.textContent = tipo === 'contratantes' ? `${rotulo} ${i + 1}` : `${rotulo} ${i + 1}`;
   });
 }
 
@@ -368,41 +611,90 @@ function lerPessoas(tipo) {
   });
 }
 
-// ---------------------------------------------------- Navegação Step-by-Step
+// ------------------------------------------------ Navegação Step-by-Step (4)
+
+function atualizarBarraMobile(avisos) {
+  const btnVoltar = document.getElementById('btn-mobile-voltar');
+  const btnAvancar = document.getElementById('btn-mobile-avancar');
+  const txtAvancar = document.getElementById('txt-mobile-avancar');
+  const iconeAvancar = document.getElementById('icone-mobile-avancar');
+  const progPasso = document.getElementById('prog-passo-txt');
+  const progTitulo = document.getElementById('prog-titulo-txt');
+  const txtVerTexto = document.getElementById('txt-ver-texto-mobile');
+
+  const naPrevia = document.body.dataset.aba === 'previa';
+  if (txtVerTexto) txtVerTexto.textContent = naPrevia ? 'Voltar' : 'Texto';
+  if (progPasso) progPasso.textContent = `Passo ${passoAtual} de 4`;
+  if (progTitulo) progTitulo.textContent = TITULOS_PASSO[passoAtual] || '';
+
+  if (btnVoltar && btnAvancar && txtAvancar) {
+    if (naPrevia) {
+      btnVoltar.classList.remove('oculto');
+      document.getElementById('txt-mobile-voltar').textContent = 'Formulário';
+      txtAvancar.textContent = 'Baixar PDF';
+      if (iconeAvancar) iconeAvancar.classList.add('oculto');
+      btnAvancar.disabled = false;
+    } else {
+      document.getElementById('txt-mobile-voltar').textContent = 'Voltar';
+      btnVoltar.classList.toggle('oculto', passoAtual <= 1);
+      if (passoAtual < 4) {
+        const proximo = TITULOS_PASSO[passoAtual + 1];
+        txtAvancar.textContent = `Continuar: ${proximo}`;
+        if (iconeAvancar) iconeAvancar.classList.remove('oculto');
+        btnAvancar.disabled = false;
+      } else {
+        const cfg = carregarConfigPlanilha();
+        const conectado = urlPlanilhaValida(cfg.urlWebApp);
+        txtAvancar.textContent = gerandoAutentique
+          ? 'Gerando link...'
+          : (conectado ? 'Gerar Link Autentique' : 'Baixar Contrato em PDF');
+        if (iconeAvancar) iconeAvancar.classList.add('oculto');
+        btnAvancar.disabled = gerandoAutentique;
+      }
+    }
+  }
+
+  document.querySelectorAll('.prog-seg').forEach((seg) => {
+    const p = Number(seg.dataset.irPasso);
+    const temErro = (avisos || []).some((a) => a.passo === p && a.nivel === NIVEIS.erro);
+    seg.classList.toggle('ativo', p === passoAtual);
+    seg.classList.toggle('concluido', p < passoAtual && !temErro);
+    seg.classList.toggle('com-erro', temErro && (p <= passoAtual || passoAtual === 4));
+  });
+}
 
 export function irParaPasso(n, opcoes = {}) {
-  const numPasso = Math.max(1, Math.min(6, Number(n) || 1));
+  const numPasso = Math.max(1, Math.min(4, Number(n) || 1));
   passoAtual = numPasso;
+  document.body.dataset.passoAtual = String(numPasso);
 
   document.querySelectorAll('.etapa-card').forEach((card) => {
-    const ativo = Number(card.dataset.passo) === numPasso;
-    card.classList.toggle('ativa', ativo);
+    card.classList.toggle('ativa', Number(card.dataset.passo) === numPasso);
   });
 
   document.querySelectorAll('.step-item').forEach((btn) => {
-    const ativo = Number(btn.dataset.irPasso) === numPasso;
-    btn.classList.toggle('ativo', ativo);
-    if (ativo && btn.scrollIntoView) {
-      btn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-    }
+    btn.classList.toggle('ativo', Number(btn.dataset.irPasso) === numPasso);
   });
 
   if (opcoes.abaForm && document.body.dataset.aba !== 'form') {
     document.body.dataset.aba = 'form';
   }
 
+  const avisos = ultimosDados ? analisar(ultimosDados) : [];
   if (ultimosDados) {
-    atualizarPainelFinanceiroEResumos(ultimosDados, analisar(ultimosDados));
+    atualizarResumosEIndicadores(ultimosDados, avisos);
+  } else {
+    atualizarBarraMobile(avisos);
   }
 
   if (opcoes.focarCampo) {
-    focarCampoEspecifico(numPasso, opcoes.focarCampo);
+    focarCampoEspecifico(opcoes.focarCampo);
   } else if (!opcoes.semScroll) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 }
 
-function focarCampoEspecifico(passo, idCampo) {
+function focarCampoEspecifico(idCampo) {
   setTimeout(() => {
     let alvo = null;
     if (idCampo === 'contratante-nome') {
@@ -418,16 +710,24 @@ function focarCampoEspecifico(passo, idCampo) {
     } else if (idCampo === 'contratante-nascimento') {
       alvo = listas.contratantes.querySelector('[data-campo="nascimento"]');
     } else if (idCampo === 'contratados') {
-      const painelCdo = document.getElementById('painel-contratados');
-      if (painelCdo) painelCdo.open = true;
+      const painelAss = document.getElementById('painel-assinatura');
+      if (painelAss) painelAss.open = true;
       alvo = listas.contratados.querySelector('[data-campo="cpf"]') || listas.contratados.querySelector('[data-campo="nome"]');
     } else if (form.elements[idCampo]) {
       alvo = form.elements[idCampo];
     }
 
-    if (alvo && typeof alvo.focus === 'function') {
-      alvo.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      alvo.focus();
+    if (alvo) {
+      // Abre qualquer <details> pai recolhido para que o campo fique visível.
+      let pai = alvo.parentElement;
+      while (pai && pai !== document.body) {
+        if (pai.tagName === 'DETAILS') pai.open = true;
+        pai = pai.parentElement;
+      }
+      if (typeof alvo.focus === 'function') {
+        alvo.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        alvo.focus();
+      }
     } else {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -440,14 +740,12 @@ function aplicarModalidadeNaUI(idModalidade, opcoes = {}) {
   const mod = MODALIDADES[idModalidade] || MODALIDADES.casamento;
   form.elements.tipoContrato.value = mod.id;
 
-  // Atualiza os cartões de seleção da Etapa 1
   document.querySelectorAll('.card-modalidade').forEach((card) => {
     const sel = card.dataset.modalidade === mod.id;
     card.classList.toggle('selecionada', sel);
     card.setAttribute('aria-checked', sel ? 'true' : 'false');
   });
 
-  // Atualiza textos de orientação e tag do topo
   const tagTopo = document.getElementById('tag-modalidade-topo');
   if (tagTopo) tagTopo.textContent = mod.nome;
   const infoTit = document.getElementById('info-mod-titulo');
@@ -455,26 +753,19 @@ function aplicarModalidadeNaUI(idModalidade, opcoes = {}) {
   const infoDesc = document.getElementById('info-mod-desc');
   if (infoDesc) infoDesc.textContent = mod.detalheEscopo;
 
-  // Mostra/esconde campos de local na Etapa 3 conforme a modalidade
   document.querySelectorAll('[data-visivel-mod]').forEach((el) => {
     const permitidos = el.dataset.visivelMod.split(',');
-    const visivel = permitidos.includes(mod.id);
-    el.classList.toggle('oculto', !visivel);
+    el.classList.toggle('oculto', !permitidos.includes(mod.id));
   });
 
   const tagMakingOpc = document.getElementById('tag-makingof-opc');
   if (tagMakingOpc) {
-    tagMakingOpc.textContent = mod.id === 'making_of' ? '(obrigatório nesta modalidade)' : '(opcional)';
+    tagMakingOpc.textContent = mod.id === 'making_of' ? '(obrigatório)' : '(opcional)';
   }
 
-  // Se for personalizado, abre o painel de ajuste de título
   const painelTit = document.getElementById('painel-titulo-custom');
-  if (painelTit && mod.id === 'personalizado') {
-    painelTit.open = true;
-  }
+  if (painelTit && mod.id === 'personalizado') painelTit.open = true;
 
-  // Se foi troca manual de modalidade pelo usuário, atualiza título, serviço,
-  // complemento do objeto e itens não inclusos padrão.
   if (opcoes.atualizarTextosModalidade) {
     form.elements.titulo.value = mod.titulo;
     form.elements.servico.value = mod.servico;
@@ -488,9 +779,9 @@ function aplicarModalidadeNaUI(idModalidade, opcoes = {}) {
     form.elements.horasTotais.value = mod.horasTotais;
     form.elements.valorTotal.value = mod.valorTotal;
     form.elements.entrada.value = mod.entrada;
+    form.elements.temEntrada.checked = mod.entrada > 0;
   }
 
-  // Atualiza visibilidade do campo de representante nos contratantes
   listas.contratantes.querySelectorAll('.pessoa').forEach(atualizarEstadoDocPessoa);
 }
 
@@ -539,8 +830,6 @@ function carregar() {
   } catch (e) { return null; }
 }
 
-// ------------------------------------------------------- Campos condicionais
-
 function aplicarDependencias(d) {
   form.querySelectorAll('[data-depende]').forEach((el) => {
     const ok = el.dataset.depende.split(':').every((cond) => {
@@ -569,7 +858,7 @@ function sincronizarObservacoes(d) {
     wrap.innerHTML = `<span>Cláusula ${c.romano} — ${c.nome.toLowerCase()}</span>`;
     const ta = document.createElement('textarea');
     ta.rows = 2;
-    ta.placeholder = 'Observação adicional para esta cláusula (uma por linha)';
+    ta.placeholder = 'Observação adicional (uma por linha)';
     ta.value = observacoes[c.slug] || '';
     ta.addEventListener('input', () => {
       observacoes[c.slug] = ta.value;
@@ -580,15 +869,91 @@ function sincronizarObservacoes(d) {
   });
 }
 
+// --------------------------------------------------- Signatários Autentique
+
+function sincronizarListaSignatarios(d) {
+  const container = document.getElementById('lista-signatarios-autentique');
+  if (!container) return;
+
+  const contratantes = (d.contratantes || []).filter((p) => p && p.nome);
+  const contratados = (d.contratados || []).filter((p) => p && p.nome);
+
+  // Padrão: Raiany marcada (ou primeiro contratado se não houver Raiany)
+  if (!selecionadosAutentique.contratados) {
+    const set = new Set();
+    const temRaiany = contratados.some((p) => /raiany/i.test(p.nome));
+    contratados.forEach((p, idx) => {
+      if (temRaiany ? /raiany/i.test(p.nome) : idx === 0) set.add(idx);
+    });
+    selecionadosAutentique.contratados = set;
+  }
+
+  const html = [];
+  if (!contratantes.length) {
+    html.push(`<div class="item-revisao nivel-atencao"><span>Preencha o nome do cliente no Passo 2 para incluí-lo na assinatura.</span><button type="button" class="btn-ir-campo" data-pular-passo="2" data-pular-campo="contratante-nome">Passo 2 →</button></div>`);
+  } else {
+    contratantes.forEach((p) => {
+      const sub = p.telefone ? p.telefone : (p.email || 'Receberá link direto');
+      html.push(`
+        <label class="check">
+          <input type="checkbox" checked disabled>
+          <span class="conteudo">
+            <strong>${escapar(p.nome)}</strong> <span class="rotulo-opcional">(Cliente)</span>
+            <span class="dica">${escapar(sub)}</span>
+          </span>
+        </label>`);
+    });
+  }
+
+  contratados.forEach((p, idx) => {
+    const checked = selecionadosAutentique.contratados.has(idx);
+    html.push(`
+      <label class="check">
+        <input type="checkbox" data-sig-contratado="${idx}" ${checked ? 'checked' : ''}>
+        <span class="conteudo">
+          <strong>${escapar(p.nome)}</strong> <span class="rotulo-opcional">(Equipe)</span>
+          <span class="dica">Gera link "Assinar agora" para assinar direto no celular</span>
+        </span>
+      </label>`);
+  });
+
+  container.innerHTML = html.join('');
+  container.querySelectorAll('[data-sig-contratado]').forEach((chk) => {
+    chk.addEventListener('change', () => {
+      const i = Number(chk.dataset.sigContratado);
+      if (chk.checked) selecionadosAutentique.contratados.add(i);
+      else selecionadosAutentique.contratados.delete(i);
+    });
+  });
+}
+
+function coletarSignatariosAutentique(d) {
+  const lista = [];
+  (d.contratantes || []).filter((p) => p && p.nome).forEach((p) => {
+    lista.push({
+      papel: 'contratante',
+      nome: p.nome,
+      telefone: p.telefone || '',
+      email: p.email || '',
+    });
+  });
+
+  const contratados = (d.contratados || []).filter((p) => p && p.nome);
+  const set = selecionadosAutentique.contratados || new Set([0]);
+  contratados.forEach((p, idx) => {
+    if (set.has(idx)) {
+      lista.push({
+        papel: 'contratado',
+        nome: p.nome,
+        telefone: p.telefone || '',
+        email: p.email || '',
+      });
+    }
+  });
+  return lista;
+}
+
 // ------------------------------------------------------------ Pré-visualização
-
-function escapar(s) {
-  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
-function comNegrito(s) {
-  return escapar(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-}
 
 function renderizarPrevia(blocos) {
   previa.innerHTML = blocos.map((b) => {
@@ -605,69 +970,91 @@ function renderizarPrevia(blocos) {
   }).join('');
 }
 
-const ROTULO_NIVEL = { erro: 'Corrigir', atencao: 'Atenção', info: 'Ajuste automático' };
+const ROTULO_NIVEL = { erro: 'Falta preencher', atencao: 'Dica', info: 'Automático' };
 
 function renderizarAvisos(avisos) {
-  // 1. Painel compacto acima da folha de pré-visualização
+  const erros = avisos.filter((a) => a.nivel === NIVEIS.erro);
+  const dicas = avisos.filter((a) => a.nivel !== NIVEIS.erro);
+
+  // Painel acima da folha A4
   if (!avisos.length) {
-    painelAvisos.innerHTML = '<div class="aviso-ok">Todos os dados verificados. Contrato pronto para gerar PDF.</div>';
+    painelAvisos.innerHTML = '<div class="aviso-ok">Tudo conferido. Contrato pronto para gerar link ou PDF.</div>';
   } else {
-    const erros = avisos.filter((a) => a.nivel === NIVEIS.erro).length;
-    const resumo = `${avisos.length} ponto(s) verificado(s)${erros ? ` — ${erros} exige(m) correção` : ''}`;
+    const resumo = `${avisos.length} ponto(s)${erros.length ? ` — ${erros.length} obrigatório(s)` : ''}`;
     painelAvisos.innerHTML = `
-      <details class="avisos-box${erros ? ' com-erro' : ''}" ${erros ? 'open' : ''}>
+      <details class="avisos-box${erros.length ? ' com-erro' : ''}" ${erros.length ? 'open' : ''}>
         <summary>${resumo}</summary>
         <ul>${avisos.map((a) => `
           <li class="nivel-${a.nivel}">
-            <strong>${ROTULO_NIVEL[a.nivel]} (Etapa ${a.passo}):</strong> ${escapar(a.texto)}
-            <button type="button" class="btn-link" data-pular-passo="${a.passo}" data-pular-campo="${a.campo || ''}">Ir p/ Etapa ${a.passo}</button>
+            <strong>${ROTULO_NIVEL[a.nivel]} (Passo ${a.passo}):</strong> ${escapar(a.texto)}
+            <button type="button" class="btn-link" data-pular-passo="${a.passo}" data-pular-campo="${a.campo || ''}">Corrigir</button>
           </li>`).join('')}
         </ul>
       </details>`;
   }
 
-  // 2. Checklist completo na Etapa 6 (Revisão Final)
-  if (painelRevisao) {
-    if (!avisos.length) {
-      painelRevisao.innerHTML = `
+  // Passo 4: Erros obrigatórios visíveis + Dicas opcionais recolhidas
+  if (painelErros) {
+    if (!erros.length) {
+      painelErros.innerHTML = `
         <div class="item-revisao nivel-ok">
-          <span><strong>Tudo certo:</strong> Nenhuma pendência ou inconsistência encontrada nos dados do contrato.</span>
+          <span><strong>Tudo certo:</strong> Todos os dados obrigatórios estão preenchidos.</span>
         </div>`;
     } else {
-      painelRevisao.innerHTML = avisos.map((a) => `
-        <div class="item-revisao nivel-${a.nivel}">
+      painelErros.innerHTML = erros.map((a) => `
+        <div class="item-revisao nivel-erro">
           <span><strong>${ROTULO_NIVEL[a.nivel]}:</strong> ${escapar(a.texto)}</span>
           <button type="button" class="btn-ir-campo" data-pular-passo="${a.passo}" data-pular-campo="${a.campo || ''}">
-            Etapa ${a.passo} →
+            Corrigir →
           </button>
         </div>`).join('');
     }
   }
 
-  // Status da caixa final de download na Etapa 6
-  const errosCount = avisos.filter((a) => a.nivel === NIVEIS.erro).length;
-  const ctaTit = document.getElementById('cta-final-titulo');
-  const ctaSub = document.getElementById('cta-final-sub');
-  if (ctaTit && ctaSub) {
-    if (errosCount > 0) {
-      ctaTit.textContent = `Atenção: há ${errosCount} ponto(s) que precisa(m) de correção antes de gerar`;
-      ctaSub.textContent = 'Clique nos botões "Etapa →" acima para preencher os dados obrigatórios pendentes.';
+  if (detalhesDicas && painelDicas) {
+    if (!dicas.length) {
+      detalhesDicas.classList.add('oculto');
     } else {
-      ctaTit.textContent = 'Contrato revisado e pronto para download';
-      ctaSub.textContent = 'O arquivo PDF será gerado em formato A4 paginado, com texto justificado e linhas de assinatura.';
+      detalhesDicas.classList.remove('oculto');
+      const sum = document.getElementById('resumo-dicas-opcional');
+      if (sum) sum.textContent = `Ver ${dicas.length} dica(s) opcional(is) e ajustes automáticos`;
+      painelDicas.innerHTML = dicas.map((a) => `
+        <div class="item-revisao nivel-${a.nivel}">
+          <span><strong>${ROTULO_NIVEL[a.nivel]}:</strong> ${escapar(a.texto)}</span>
+          <button type="button" class="btn-ir-campo" data-pular-passo="${a.passo}" data-pular-campo="${a.campo || ''}">
+            Passo ${a.passo} →
+          </button>
+        </div>`).join('');
     }
   }
 }
 
-// Atualiza o painel financeiro da Etapa 4 e os indicadores do Stepper
-function atualizarPainelFinanceiroEResumos(d, avisos) {
+function atualizarChipsAtivos(d, S) {
+  // Chips de entrada
+  const pct = !d.temEntrada || S.entrada <= 0 ? 0 : Math.round(S.percentualEntrada);
+  document.querySelectorAll('[data-chip-entrada]').forEach((chip) => {
+    const alvo = Number(chip.dataset.chipEntrada);
+    const ativo = (alvo === 0 && (!d.temEntrada || S.entrada <= 0))
+      || (alvo === 100 && S.pagamentoIntegral)
+      || (alvo > 0 && alvo < 100 && d.temEntrada && Math.abs(pct - alvo) <= 1 && !S.pagamentoIntegral);
+    chip.classList.toggle('ativo', ativo);
+  });
+
+  // Chips de forma de pagamento
+  const formaAtual = String(d.formaEntrada || '').toLowerCase();
+  document.querySelectorAll('[data-chip-forma]').forEach((chip) => {
+    chip.classList.toggle('ativo', chip.dataset.chipForma.toLowerCase() === formaAtual);
+  });
+}
+
+function atualizarResumosEIndicadores(d, avisos) {
   const S = situacoes(d);
   const mod = MODALIDADES[d.tipoContrato || 'casamento'] || MODALIDADES.casamento;
 
-  // Saldo calculado
-  document.getElementById('saldo').value = formatarMoeda(S.saldo);
+  const saldoEl = document.getElementById('saldo');
+  if (saldoEl) saldoEl.value = formatarMoeda(S.saldo);
 
-  // Painel financeiro (Etapa 4)
+  // Painel financeiro (Passo 3)
   const finEntrada = document.getElementById('fin-entrada-txt');
   const finSaldo = document.getElementById('fin-saldo-txt');
   const finBadge = document.getElementById('fin-regime-badge');
@@ -675,61 +1062,69 @@ function atualizarPainelFinanceiroEResumos(d, avisos) {
     if (!d.temEntrada || S.entrada <= 0) {
       finEntrada.textContent = 'R$ 0,00 (sem entrada)';
       finSaldo.textContent = formatarMoeda(S.total);
-      finBadge.textContent = 'Pagamento único até o vencimento';
+      finBadge.textContent = 'Pagamento único';
       finBadge.className = 'fin-badge';
     } else if (S.pagamentoIntegral) {
       finEntrada.textContent = `${formatarMoeda(S.entrada)} (100%)`;
       finSaldo.textContent = 'R$ 0,00 (quitado)';
-      finBadge.textContent = 'Quitação integral antecipada';
+      finBadge.textContent = 'Quitação integral';
       finBadge.className = 'fin-badge arras';
     } else {
       finEntrada.textContent = `${formatarMoeda(S.entrada)} (${formatarPct(S.percentualEntrada)})`;
       finSaldo.textContent = formatarMoeda(S.saldo);
-      if (S.entradaAlta) {
-        finBadge.textContent = 'Sinal / Arras (arts. 417–420 CC)';
-        finBadge.className = 'fin-badge arras';
-      } else {
-        finBadge.textContent = 'Reserva de data (até 30%)';
-        finBadge.className = 'fin-badge';
-      }
+      finBadge.textContent = S.entradaAlta ? 'Sinal / Arras (>30%)' : 'Reserva simples (até 30%)';
+      finBadge.className = S.entradaAlta ? 'fin-badge arras' : 'fin-badge';
     }
   }
 
-  // Pílula de duração na Etapa 3
+  atualizarChipsAtivos(d, S);
+
+  // Pílula de duração
   const pilulaDur = document.getElementById('pilula-duracao');
   if (pilulaDur) {
     const h = Number(d.horasTotais || 0);
-    pilulaDur.textContent = `${h.toString().replace('.', ',')}h${S.viraNoite ? ' (vira noite)' : ''}`;
+    pilulaDur.textContent = `${String(h).replace('.', ',')}h${S.viraNoite ? ' • vira noite' : ''}`;
   }
 
-  // Resumos no Stepper superior
+  // Ficha Resumo (Passo 4)
   const setTxt = (id, v) => {
     const el = document.getElementById(id);
     if (el) el.textContent = v;
   };
-  const cte = (d.contratantes || []).find((p) => p.nome);
+  const nomesCte = (d.contratantes || []).filter((p) => p.nome).map((p) => p.nome).join(' e ');
+  const locaisStr = [d.localMakingOf, d.localCerimonia, d.localFesta, d.localEventoCorp].filter(Boolean).join(' • ');
+  const horarioStr = d.horaInicio && d.horaFim
+    ? `${formatarHora(d.horaInicio)} às ${formatarHora(d.horaFim)} (${String(d.horasTotais || 0).replace('.', ',')}h)`
+    : `${String(d.horasTotais || 0).replace('.', ',')}h`;
+
+  let pagStr = 'A definir';
+  if (S.total > 0) {
+    if (S.pagamentoIntegral) pagStr = `Quitado (${d.formaEntrada || 'PIX'})`;
+    else if (S.semEntrada) pagStr = `À vista até ${d.dataSaldo ? dataCurta(d.dataSaldo) : 'a definir'}`;
+    else pagStr = `Entrada ${formatarMoeda(S.entrada)} + ${formatarMoeda(S.saldo)}`;
+  }
+
+  setTxt('ficha-cliente', nomesCte || 'Cliente a preencher');
+  setTxt('ficha-modalidade', mod.nome);
+  setTxt('ficha-data', d.dataEvento ? dataCurta(d.dataEvento) : 'A definir');
+  setTxt('ficha-horario', horarioStr);
+  setTxt('ficha-local', locaisStr || 'A definir');
+  setTxt('ficha-total', formatarMoeda(S.total));
+  setTxt('ficha-pagamento', pagStr);
+  setTxt('resumo-cidade-assinatura', d.localAssinatura || 'Definir');
+
+  // Resumos no Stepper Desktop
   setTxt('resumo-modalidade', mod.nome);
-  setTxt('resumo-contratante', cte ? cte.nome : 'Preencher cliente');
-  setTxt('resumo-evento', d.dataEvento ? `${dataCurta(d.dataEvento)} • ${d.horasTotais || 0}h` : 'Definir data');
-  setTxt('resumo-valores', S.total ? formatarMoeda(S.total) : 'Sem valor');
-
-  const qtdRegras = ['permiteRemarcacao', 'incluiCancelamento', 'permiteSubstituicao', 'autorizaPortfolio', 'incluiLgpd', 'contratoADistancia']
-    .filter((k) => d[k]).length;
-  setTxt('resumo-regras', `${qtdRegras} proteções ativas`);
-
+  setTxt('resumo-contratante', nomesCte || 'Preencher dados');
+  setTxt('resumo-evento', d.dataEvento ? `${dataCurta(d.dataEvento)} • ${formatarMoeda(S.total)}` : formatarMoeda(S.total));
   const errosTotal = avisos.filter((a) => a.nivel === NIVEIS.erro).length;
-  setTxt('resumo-assinatura', errosTotal ? `${errosTotal} pendência(s)` : (d.localAssinatura || 'Pronto p/ PDF'));
+  setTxt('resumo-assinatura', errosTotal ? `${errosTotal} pendência(s)` : 'Pronto p/ link');
 
-  // Atualiza estado visual de cada passo no Stepper
-  const temCliente = Boolean(cte && cte.nome);
-  const temData = Boolean(d.dataEvento);
   const passoPreenchido = {
     1: true,
-    2: temCliente,
-    3: temData,
-    4: S.total > 0,
-    5: true,
-    6: Boolean(d.localAssinatura && d.dataAssinatura && !errosTotal),
+    2: Boolean(nomesCte),
+    3: Boolean(d.dataEvento && S.total > 0),
+    4: !errosTotal,
   };
 
   document.querySelectorAll('.step-item').forEach((btn) => {
@@ -737,12 +1132,8 @@ function atualizarPainelFinanceiroEResumos(d, avisos) {
     const avisosPasso = avisos.filter((a) => a.passo === p);
     const temErro = avisosPasso.some((a) => a.nivel === NIVEIS.erro);
     const temAtencao = avisosPasso.some((a) => a.nivel === NIVEIS.atencao);
-
     btn.classList.remove('concluido', 'com-alerta', 'com-erro');
     const ind = btn.querySelector('[data-indicador-passo]');
-
-    // Só marca erro em etapas futuras se o usuário já estiver na revisão (Etapa 6)
-    // ou se já tiver começado a preencher aquela etapa
     if (temErro && (passoAtual >= p || passoPreenchido[p])) {
       btn.classList.add('com-erro');
       if (ind) ind.textContent = '!';
@@ -757,11 +1148,14 @@ function atualizarPainelFinanceiroEResumos(d, avisos) {
     }
   });
 
-  const badge = document.getElementById('badge');
-  if (badge) {
-    badge.textContent = errosTotal || '';
-    badge.classList.toggle('visivel', errosTotal > 0);
+  const badgeTopo = document.getElementById('badge-mobile-topo');
+  if (badgeTopo) {
+    badgeTopo.textContent = errosTotal || '';
+    badgeTopo.classList.toggle('visivel', errosTotal > 0);
   }
+
+  atualizarUiIntegracao();
+  atualizarBarraMobile(avisos);
 }
 
 function atualizar() {
@@ -769,44 +1163,23 @@ function atualizar() {
   ultimosDados = d;
   aplicarDependencias(d);
   sincronizarObservacoes(d);
+  sincronizarListaSignatarios(d);
   renderizarPrevia(montarContrato(d));
   const avisos = analisar(d);
   renderizarAvisos(avisos);
-  atualizarPainelFinanceiroEResumos(d, avisos);
+  atualizarResumosEIndicadores(d, avisos);
   salvar(d);
 }
 
-// -------------------------------------------------------- Planilha Essencel
+// -------------------------------------------- Integração Autentique + Planilha
 
-let toastTimer = null;
-
-function mostrarToastPlanilha(texto, tipo = 'info') {
-  const toast = document.getElementById('toast-planilha');
-  if (!toast) return;
-  toast.textContent = texto;
-  toast.className = `toast-planilha visivel ${tipo}`;
-  if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    toast.classList.remove('visivel');
-  }, 4500);
-}
-
-function definirFeedbackPlanilha(elId, texto, tipo) {
-  const el = document.getElementById(elId);
-  if (!el) return;
-  if (!texto) {
-    el.textContent = '';
-    el.className = 'planilha-feedback oculto';
-    return;
-  }
-  el.textContent = texto;
-  el.className = `planilha-feedback ${tipo}`;
-}
-
-function atualizarUiPlanilha() {
+function atualizarUiIntegracao() {
   const cfg = carregarConfigPlanilha();
-  const badge = document.getElementById('badge-planilha-cfg');
-  const btnEnvio = document.getElementById('btn-planilha-etapa6');
+  const badge = document.getElementById('badge-integracao-cfg');
+  const btnAut = document.getElementById('btn-autentique-etapa4');
+  const txtAut = document.getElementById('txt-autentique-etapa4');
+  const ctaTit = document.getElementById('cta-final-titulo');
+  const ctaSub = document.getElementById('cta-final-sub');
   const url = String(cfg.urlWebApp || '').trim();
   const conectada = urlPlanilhaValida(url);
 
@@ -823,35 +1196,231 @@ function atualizarUiPlanilha() {
     }
   }
 
-  if (btnEnvio) {
-    btnEnvio.title = conectada
-      ? 'Enviar ou atualizar este contrato na planilha Serviços - Essencel'
-      : 'Configure a URL do Apps Script abaixo para enviar à planilha';
+  const errosCount = ultimosDados ? analisar(ultimosDados).filter((a) => a.nivel === NIVEIS.erro).length : 0;
+
+  if (ctaTit && ctaSub) {
+    if (errosCount > 0) {
+      ctaTit.textContent = `Falta corrigir ${errosCount} item(ns) obrigatório(s) acima`;
+      ctaSub.textContent = 'Toque em "Corrigir →" para ir direto ao campo pendente.';
+    } else if (conectada) {
+      ctaTit.textContent = 'Pronto para gerar o contrato e o link';
+      ctaSub.textContent = cfg.enviarAoGerarPdf
+        ? 'Cria no Autentique, devolve os links aqui na tela e salva na planilha Serviços - Essencel.'
+        : 'Cria no Autentique e devolve os links prontos para enviar no WhatsApp.';
+    } else {
+      ctaTit.textContent = 'Falta conectar o Autentique (1 vez)';
+      ctaSub.textContent = 'Você já pode baixar o PDF agora ou abrir "Configurar Autentique e Planilha" abaixo.';
+    }
+  }
+
+  if (btnAut && txtAut) {
+    btnAut.disabled = gerandoAutentique;
+    if (gerandoAutentique) {
+      txtAut.textContent = 'Gerando contrato e link...';
+    } else if (conectada) {
+      txtAut.textContent = 'Gerar Contrato + Link Autentique';
+    } else {
+      txtAut.textContent = 'Configurar Autentique (1 vez)';
+    }
   }
 }
 
-function inicializarConfigPlanilha() {
+function renderizarResultadoAutentique(d, autentiqueRes, planilhaRes) {
+  const card = document.getElementById('card-resultado-autentique');
+  const sub = document.getElementById('resultado-sub-planilha');
+  const lista = document.getElementById('resultado-links-lista');
+  if (!card || !lista) return;
+
+  if (sub) {
+    if (planilhaRes && planilhaRes.ok) {
+      sub.textContent = planilhaRes.acao === 'atualizado'
+        ? `Salvo na planilha Serviços - Essencel (linha ${planilhaRes.linha} atualizada).`
+        : `Salvo automaticamente na planilha Serviços - Essencel (linha ${planilhaRes.linha}).`;
+    } else if (planilhaRes && !planilhaRes.ok) {
+      sub.textContent = `Link criado no Autentique! (Aviso planilha: ${planilhaRes.erro || 'tente salvar depois'})`;
+    } else {
+      sub.textContent = 'Links prontos! Envie o link abaixo para a cliente assinar.';
+    }
+  }
+
+  const signatarios = Array.isArray(autentiqueRes.signatarios) ? autentiqueRes.signatarios : [];
+  lista.innerHTML = signatarios.map((sig, idx) => {
+    const ehCliente = sig.papel === 'contratante';
+    const rotulo = ehCliente ? 'Cliente' : 'Equipe';
+    const link = sig.shortLink || '';
+    const msgZap = montarMensagemWhatsAppLink(d, link, sig.nome);
+    const telLimpo = limparTelefoneWhatsApp(sig.telefone);
+    const urlZap = telLimpo
+      ? `https://wa.me/${telLimpo}?text=${encodeURIComponent(msgZap)}`
+      : `https://wa.me/?text=${encodeURIComponent(msgZap)}`;
+
+    return `
+      <div class="link-signatario">
+        <div class="link-sig-topo">
+          <strong>${escapar(sig.nome)}</strong>
+          <span class="pill-mini">${rotulo}</span>
+        </div>
+        ${link ? `<div class="link-sig-url">${escapar(link)}</div>` : '<div class="aviso">Link não retornado pelo Autentique.</div>'}
+        ${link ? `
+          <div class="link-sig-acoes">
+            ${ehCliente
+              ? `<a class="btn btn-whatsapp btn-compacto" href="${urlZap}" target="_blank" rel="noopener">Enviar no WhatsApp</a>`
+              : `<a class="btn btn-primario btn-compacto" href="${escapar(link)}" target="_blank" rel="noopener">Assinar agora ↗</a>`
+            }
+            <button type="button" class="btn btn-compacto" data-copiar-link="${escapar(link)}" data-copiar-idx="${idx}">Copiar link</button>
+          </div>` : ''}
+      </div>`;
+  }).join('');
+
+  lista.querySelectorAll('[data-copiar-link]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      await copiarTexto(btn.dataset.copiarLink);
+      const orig = btn.textContent;
+      btn.textContent = 'Link copiado!';
+      mostrarToast('Link de assinatura copiado!', 'ok');
+      setTimeout(() => { btn.textContent = orig; }, 2200);
+    });
+  });
+
+  card.classList.remove('oculto');
+  setTimeout(() => {
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, 80);
+}
+
+async function gerarContratoAutentique() {
+  const d = ultimosDados || lerDados();
+  const cfg = carregarConfigPlanilha();
+
+  if (!urlPlanilhaValida(cfg.urlWebApp)) {
+    const painel = document.getElementById('painel-integracao');
+    if (painel) painel.open = true;
+    definirFeedback(
+      'status-planilha-cfg',
+      'Cole aqui a URL /exec do Apps Script (ou abra o Link de Ativação que o Luis enviou no WhatsApp).',
+      'warn'
+    );
+    document.getElementById('input-planilha-url')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
+
+  const avisos = analisar(d);
+  const erros = avisos.filter((a) => a.nivel === NIVEIS.erro);
+  if (erros.length) {
+    const lista = erros.map((a) => `• ${a.texto}`).join('\n');
+    if (!confirm(`Ainda há ponto(s) obrigatório(s) pendente(s):\n\n${lista}\n\nDeseja enviar para o Autentique mesmo assim?`)) {
+      irParaPasso(erros[0].passo, { abaForm: true, focarCampo: erros[0].campo });
+      return;
+    }
+  }
+
+  const signatarios = coletarSignatariosAutentique(d);
+  if (!signatarios.length) {
+    mostrarToast('Preencha o nome do cliente antes de gerar o link.', 'erro');
+    irParaPasso(2, { abaForm: true, focarCampo: 'contratante-nome' });
+    return;
+  }
+
+  gerandoAutentique = true;
+  atualizarUiIntegracao();
+  atualizarBarraMobile(avisos);
+  definirFeedback('status-planilha-envio', 'Enviando PDF para o Autentique e gerando links...', 'info');
+
+  try {
+    const doc = gerarPdf(montarContrato(d), { cabecalho: cabecalhoPdf(d) });
+    const pdfBase64 = gerarPdfBase64(doc);
+    const arquivo = nomeArquivo(d);
+    const mod = MODALIDADES[d.tipoContrato || 'casamento'] || MODALIDADES.casamento;
+    const primeiroNome = ((d.contratantes || []).find((p) => p.nome) || {}).nome || 'Cliente';
+    const dataTxt = d.dataEvento ? dataCurta(d.dataEvento) : '';
+    const nomeDocumento = `${mod.nome} - ${primeiroNome}${dataTxt ? ` (${dataTxt})` : ''}`;
+
+    const res = await enviarParaAutentiqueEPlanilha(d, {
+      pdfBase64,
+      nomeArquivo: arquivo,
+      nomeDocumento,
+      signatarios,
+      registrarPlanilha: cfg.enviarAoGerarPdf !== false,
+    }, cfg);
+
+    if (!res.ok) {
+      definirFeedback('status-planilha-envio', res.mensagem, 'erro');
+      mostrarToast(res.mensagem, 'erro');
+      return;
+    }
+
+    definirFeedback('status-planilha-envio', '', '');
+    renderizarResultadoAutentique(d, res.autentique, res.planilha);
+    mostrarToast('Contrato e link do Autentique prontos!', 'ok');
+  } catch (err) {
+    const msg = `Falha ao gerar no Autentique: ${err?.message || 'verifique sua conexão e o Apps Script v2.0.'}`;
+    definirFeedback('status-planilha-envio', msg, 'erro');
+    mostrarToast(msg, 'erro');
+  } finally {
+    gerandoAutentique = false;
+    atualizarUiIntegracao();
+    atualizarBarraMobile(ultimosDados ? analisar(ultimosDados) : []);
+  }
+}
+
+async function registrarContratoNaPlanilha(d, { automatico = false } = {}) {
+  const cfg = carregarConfigPlanilha();
+  if (!urlPlanilhaValida(cfg.urlWebApp)) {
+    if (!automatico) {
+      const painel = document.getElementById('painel-integracao');
+      if (painel) painel.open = true;
+      definirFeedback('status-planilha-envio', 'Configure primeiro a URL do Apps Script no painel abaixo.', 'warn');
+    }
+    return;
+  }
+
+  const btn = document.getElementById('btn-planilha-etapa4');
+  const txt = document.getElementById('txt-planilha-etapa4');
+  if (btn) btn.disabled = true;
+  if (txt) txt.textContent = 'Salvando...';
+  definirFeedback('status-planilha-envio', 'Salvando na planilha Serviços - Essencel...', 'info');
+
+  try {
+    const res = await enviarParaPlanilha(d, cfg);
+    definirFeedback('status-planilha-envio', res.mensagem, res.ok ? 'ok' : 'erro');
+    mostrarToast(res.mensagem, res.ok ? 'ok' : 'erro');
+  } catch (err) {
+    const msg = `Falha ao registrar na planilha: ${err?.message || 'verifique sua conexão.'}`;
+    definirFeedback('status-planilha-envio', msg, 'erro');
+    mostrarToast(msg, 'erro');
+  } finally {
+    if (btn) btn.disabled = false;
+    if (txt) txt.textContent = 'Só planilha';
+  }
+}
+
+function inicializarConfigIntegracao() {
   const cfg = carregarConfigPlanilha();
   const inputUrl = document.getElementById('input-planilha-url');
   const inputChave = document.getElementById('input-planilha-chave');
   const inputAuto = document.getElementById('input-planilha-auto');
+  const inputEmailAut = document.getElementById('input-autentique-email');
   const btnTestar = document.getElementById('btn-testar-planilha');
   const btnCopiar = document.getElementById('btn-copiar-script');
+  const btnAtivacao = document.getElementById('btn-link-ativacao');
 
   if (inputUrl) inputUrl.value = cfg.urlWebApp || '';
   if (inputChave) inputChave.value = cfg.chaveSeguranca || '';
   if (inputAuto) inputAuto.checked = cfg.enviarAoGerarPdf !== false;
+  if (inputEmailAut) inputEmailAut.checked = Boolean(cfg.notificarEmailAutentique);
 
   const persistir = () => {
     salvarConfigPlanilha({
       urlWebApp: inputUrl ? inputUrl.value : '',
       chaveSeguranca: inputChave ? inputChave.value : '',
       enviarAoGerarPdf: inputAuto ? inputAuto.checked : true,
+      notificarEmailAutentique: inputEmailAut ? inputEmailAut.checked : false,
     });
-    atualizarUiPlanilha();
+    atualizarUiIntegracao();
+    atualizarBarraMobile(ultimosDados ? analisar(ultimosDados) : []);
   };
 
-  [inputUrl, inputChave, inputAuto].forEach((el) => {
+  [inputUrl, inputChave, inputAuto, inputEmailAut].forEach((el) => {
     if (!el) return;
     el.addEventListener('input', persistir);
     el.addEventListener('change', persistir);
@@ -864,19 +1433,33 @@ function inicializarConfigPlanilha() {
       const orig = btnTestar.textContent;
       btnTestar.disabled = true;
       btnTestar.textContent = 'Testando...';
-      definirFeedbackPlanilha('status-planilha-cfg', 'Testando conexão com a planilha...', 'info');
+      definirFeedback('status-planilha-cfg', 'Testando Planilha e Autentique...', 'info');
       try {
         const res = await testarConexaoPlanilha(atual);
-        definirFeedbackPlanilha('status-planilha-cfg', res.mensagem, res.ok ? 'ok' : 'erro');
+        definirFeedback('status-planilha-cfg', res.mensagem, res.ok ? 'ok' : (res.planilhaOk ? 'warn' : 'erro'));
       } catch (err) {
-        definirFeedbackPlanilha(
-          'status-planilha-cfg',
-          `Erro ao conectar: ${err?.message || 'verifique a implantação como "Qualquer pessoa".'}`,
-          'erro'
-        );
+        definirFeedback('status-planilha-cfg', `Erro ao conectar: ${err?.message || 'verifique a implantação como "Qualquer pessoa".'}`, 'erro');
       } finally {
         btnTestar.disabled = false;
         btnTestar.textContent = orig;
+      }
+    });
+  }
+
+  if (btnAtivacao) {
+    btnAtivacao.addEventListener('click', async () => {
+      persistir();
+      try {
+        const link = gerarLinkAtivacaoCelular(carregarConfigPlanilha(), lerPessoas('contratados'));
+        await copiarTexto(link);
+        definirFeedback(
+          'status-planilha-cfg',
+          'Link de ativação copiado! Mande para a Raiany no WhatsApp — ao tocar uma vez, o celular dela fica pronto.',
+          'ok'
+        );
+        mostrarToast('Link de ativação copiado!', 'ok');
+      } catch (err) {
+        definirFeedback('status-planilha-cfg', err.message || 'Configure a URL /exec primeiro.', 'erro');
       }
     });
   }
@@ -889,79 +1472,18 @@ function inicializarConfigPlanilha() {
         const codigo = await carregarCodigoAppsScript();
         await copiarTexto(codigo);
         btnCopiar.textContent = 'Código copiado!';
-        definirFeedbackPlanilha(
+        definirFeedback(
           'status-planilha-cfg',
-          'Código copiado! Cole em Extensões → Apps Script na planilha e implante como App da Web.',
+          'Código v2.0 copiado! Cole em Extensões → Apps Script, configure AUTENTIQUE_API_KEY e implante uma nova versão.',
           'ok'
         );
       } catch (err) {
-        definirFeedbackPlanilha(
-          'status-planilha-cfg',
-          'Não foi possível copiar automaticamente. Abra apps-script/IntegracaoPlanilha.gs no repositório.',
-          'erro'
-        );
+        definirFeedback('status-planilha-cfg', 'Não foi possível copiar. Abra apps-script/IntegracaoPlanilha.gs no repositório.', 'erro');
       } finally {
         btnCopiar.disabled = false;
         setTimeout(() => { btnCopiar.textContent = orig; }, 2400);
       }
     });
-  }
-
-  atualizarUiPlanilha();
-}
-
-async function registrarContratoNaPlanilha(d, { automatico = false } = {}) {
-  const cfg = carregarConfigPlanilha();
-  if (!urlPlanilhaValida(cfg.urlWebApp)) {
-    if (!automatico) {
-      const painel = document.getElementById('painel-planilha');
-      if (painel) painel.open = true;
-      definirFeedbackPlanilha(
-        'status-planilha-envio',
-        'Configure primeiro a URL do Apps Script no painel "Integração com Planilha Essencel" abaixo.',
-        'warn'
-      );
-      document.getElementById('input-planilha-url')?.focus();
-    }
-    return;
-  }
-
-  const btn = document.getElementById('btn-planilha-etapa6');
-  const txt = document.getElementById('txt-planilha-etapa6');
-  const origTxt = txt ? txt.textContent : '';
-  if (btn) btn.disabled = true;
-  if (txt) txt.textContent = 'Registrando...';
-  definirFeedbackPlanilha('status-planilha-envio', 'Enviando dados para a planilha Serviços - Essencel...', 'info');
-
-  try {
-    const res = await enviarParaPlanilha(d, cfg);
-    if (res.ok) {
-      definirFeedbackPlanilha('status-planilha-envio', res.mensagem, 'ok');
-      mostrarToastPlanilha(res.mensagem, 'ok');
-    } else {
-      definirFeedbackPlanilha('status-planilha-envio', res.mensagem, 'erro');
-      mostrarToastPlanilha(res.mensagem, 'erro');
-    }
-  } catch (err) {
-    const msg = `Falha ao registrar na planilha: ${err?.message || 'verifique sua conexão ou URL do Web App.'}`;
-    definirFeedbackPlanilha('status-planilha-envio', msg, 'erro');
-    mostrarToastPlanilha(msg, 'erro');
-  } finally {
-    if (btn) btn.disabled = false;
-    if (txt) txt.textContent = origTxt || 'Registrar na Planilha';
-  }
-}
-
-async function copiarTexto(texto) {
-  try {
-    await navigator.clipboard.writeText(texto);
-  } catch (e) {
-    const ta = document.createElement('textarea');
-    ta.value = texto;
-    document.body.appendChild(ta);
-    ta.select();
-    document.execCommand('copy');
-    ta.remove();
   }
 }
 
@@ -972,8 +1494,8 @@ function gerar() {
   const avisos = analisar(d);
   const erros = avisos.filter((a) => a.nivel === NIVEIS.erro);
   if (erros.length) {
-    const lista = erros.map((a) => `• [Etapa ${a.passo}] ${a.texto}`).join('\n');
-    if (!confirm(`Ainda há pontos obrigatórios pendentes:\n\n${lista}\n\nDeseja gerar o PDF mesmo assim?`)) {
+    const lista = erros.map((a) => `• ${a.texto}`).join('\n');
+    if (!confirm(`Ainda há ponto(s) obrigatório(s) pendente(s):\n\n${lista}\n\nDeseja baixar o PDF mesmo assim?`)) {
       irParaPasso(erros[0].passo, { abaForm: true, focarCampo: erros[0].campo });
       return;
     }
@@ -990,21 +1512,21 @@ function gerar() {
 async function copiarResumoZap(idTextoBotao) {
   const d = ultimosDados || lerDados();
   await copiarTexto(resumoWhatsApp(d));
+  mostrarToast('Resumo copiado para colar no WhatsApp!', 'ok');
   const span = document.getElementById(idTextoBotao);
   if (span) {
     const original = span.textContent;
-    span.textContent = 'Resumo copiado!';
-    setTimeout(() => { span.textContent = original; }, 2200);
+    span.textContent = 'Copiado!';
+    setTimeout(() => { span.textContent = original; }, 2000);
   }
 }
 
 // ------------------------------------------------------------------- Eventos
 
-// 1. Seleção de modalidade (Etapa 1)
+// 1. Modalidades (Passo 1)
 document.querySelectorAll('.card-modalidade').forEach((card) => {
   card.addEventListener('click', () => {
-    const id = card.dataset.modalidade;
-    aplicarModalidadeNaUI(id, { atualizarTextosModalidade: true, aplicarSugestaoValores: false });
+    aplicarModalidadeNaUI(card.dataset.modalidade, { atualizarTextosModalidade: true, aplicarSugestaoValores: false });
     atualizar();
   });
 });
@@ -1012,6 +1534,7 @@ document.querySelectorAll('.card-modalidade').forEach((card) => {
 document.getElementById('btn-aplicar-sugestao').addEventListener('click', () => {
   const id = form.elements.tipoContrato.value || 'casamento';
   aplicarModalidadeNaUI(id, { atualizarTextosModalidade: true, aplicarSugestaoValores: true });
+  mostrarToast('Horas e valor base da modalidade aplicados.', 'ok');
   atualizar();
 });
 
@@ -1021,17 +1544,95 @@ document.getElementById('btn-restaurar-nao-inclusos').addEventListener('click', 
   atualizar();
 });
 
-// 2. Navegação entre etapas (Stepper + botões Avançar/Voltar + links de erro)
+// 2. Cola rápida do WhatsApp (Passo 2)
+document.getElementById('btn-preencher-zap')?.addEventListener('click', () => {
+  const ta = document.getElementById('input-colar-zap');
+  const texto = ta ? ta.value : '';
+  const extraido = extrairDadosWhatsApp(texto);
+  const campos = Object.keys(extraido);
+  if (!campos.length) {
+    definirFeedback('feedback-colar-zap', 'Não encontrei nome, CPF, telefone ou e-mail nesse texto. Preencha os campos abaixo.', 'warn');
+    return;
+  }
+
+  let primeiroCard = listas.contratantes.querySelector('.pessoa');
+  if (!primeiroCard) {
+    criarPessoa('contratantes', PESSOA_VAZIA);
+    primeiroCard = listas.contratantes.querySelector('.pessoa');
+  }
+
+  Object.entries(extraido).forEach(([campo, valor]) => {
+    const inp = primeiroCard.querySelector(`[data-campo="${campo}"]`);
+    if (inp && valor) inp.value = valor;
+  });
+
+  atualizarEstadoDocPessoa(primeiroCard);
+  sincronizarBotoesTratamento(primeiroCard);
+  if (extraido.cep) buscarCep(primeiroCard, extraido.cep);
+  atualizar();
+
+  const nomesLegiveis = { nome: 'Nome', cpf: 'CPF/CNPJ', telefone: 'WhatsApp', email: 'E-mail', cep: 'CEP', endereco: 'Endereço', numero: 'Número' };
+  const resumo = campos.map((k) => nomesLegiveis[k] || k).join(', ');
+  definirFeedback('feedback-colar-zap', `Preenchido: ${resumo}. Confira abaixo se está certinho!`, 'ok');
+  mostrarToast(`Preenchido: ${resumo}`, 'ok');
+});
+
+document.getElementById('btn-limpar-colar-zap')?.addEventListener('click', () => {
+  const ta = document.getElementById('input-colar-zap');
+  if (ta) ta.value = '';
+  definirFeedback('feedback-colar-zap', '', '');
+});
+
+// 3. Navegação entre passos (Stepper, botões, barra fixa mobile e links de erro)
 document.querySelectorAll('[data-ir-passo]').forEach((btn) => {
   btn.addEventListener('click', () => irParaPasso(btn.dataset.irPasso, { abaForm: true }));
 });
-
 document.querySelectorAll('[data-avancar]').forEach((btn) => {
   btn.addEventListener('click', () => irParaPasso(btn.dataset.avancar));
 });
-
 document.querySelectorAll('[data-voltar]').forEach((btn) => {
   btn.addEventListener('click', () => irParaPasso(btn.dataset.voltar));
+});
+
+document.getElementById('btn-mobile-voltar')?.addEventListener('click', () => {
+  if (document.body.dataset.aba === 'previa') {
+    document.body.dataset.aba = 'form';
+    atualizarBarraMobile(ultimosDados ? analisar(ultimosDados) : []);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } else {
+    irParaPasso(passoAtual - 1);
+  }
+});
+
+document.getElementById('btn-mobile-avancar')?.addEventListener('click', () => {
+  if (document.body.dataset.aba === 'previa') {
+    gerar();
+    return;
+  }
+  if (passoAtual < 4) {
+    irParaPasso(passoAtual + 1);
+    return;
+  }
+  const cfg = carregarConfigPlanilha();
+  if (urlPlanilhaValida(cfg.urlWebApp)) gerarContratoAutentique();
+  else gerar();
+});
+
+document.getElementById('btn-ver-texto-mobile')?.addEventListener('click', () => {
+  const naPrevia = document.body.dataset.aba === 'previa';
+  document.body.dataset.aba = naPrevia ? 'form' : 'previa';
+  atualizarBarraMobile(ultimosDados ? analisar(ultimosDados) : []);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+
+document.getElementById('btn-ficha-ver-texto')?.addEventListener('click', () => {
+  if (window.innerWidth < 1040) {
+    document.body.dataset.aba = 'previa';
+    atualizarBarraMobile(ultimosDados ? analisar(ultimosDados) : []);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } else {
+    document.getElementById('previa')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 });
 
 document.addEventListener('click', (e) => {
@@ -1043,20 +1644,34 @@ document.addEventListener('click', (e) => {
   });
 });
 
-// 3. Alternar entre Modo Guiado (Step-by-Step) e Visão Completa
-document.getElementById('btn-modo-visao').addEventListener('click', () => {
+// 4. Alternar modo guiado / completo (desktop)
+document.getElementById('btn-modo-visao')?.addEventListener('click', () => {
   const guiado = document.body.dataset.modo === 'guiado';
   document.body.dataset.modo = guiado ? 'completo' : 'guiado';
-  document.getElementById('rotulo-modo-visao').textContent = guiado
-    ? 'Voltar ao passo a passo'
-    : 'Ver todas as etapas';
+  document.getElementById('rotulo-modo-visao').textContent = guiado ? 'Passo a passo' : 'Ver tudo';
 });
 
-// 4. Cálculo automático de horas ao alterar início ou término
+// 5. Data do evento preenche automaticamente saldo e credenciais (1 dia antes)
+document.getElementById('input-dataEvento')?.addEventListener('change', () => {
+  const isoEvento = form.elements.dataEvento.value;
+  if (!isoEvento) return;
+  if (!dataSaldoEditadaManual || !form.elements.dataSaldo.value) {
+    const sug = somarDiasIso(isoEvento, -1);
+    if (sug) {
+      form.elements.dataSaldo.value = sug;
+      form.elements.dataCredenciais.value = sug;
+      atualizar();
+    }
+  }
+});
+
+document.getElementById('input-dataSaldo')?.addEventListener('input', () => {
+  dataSaldoEditadaManual = Boolean(form.elements.dataSaldo.value);
+});
+
+// 6. Cálculo automático de horas ao alterar início/término
 ['input-horaInicio', 'input-horaFim'].forEach((id) => {
-  const el = document.getElementById(id);
-  if (!el) return;
-  el.addEventListener('change', () => {
+  document.getElementById(id)?.addEventListener('change', () => {
     const dur = calcularDuracaoHoras(form.elements.horaInicio.value, form.elements.horaFim.value);
     if (dur && dur.horas > 0 && dur.horas <= 16) {
       form.elements.horasTotais.value = dur.horas;
@@ -1065,23 +1680,46 @@ document.getElementById('btn-modo-visao').addEventListener('click', () => {
   });
 });
 
-// 5. Atalhos de data do saldo, credenciais e assinatura
-document.querySelectorAll('[data-atalho-saldo]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const diasAntes = Number(btn.dataset.atalhoSaldo || 0);
-    const baseIso = form.elements.dataEvento.value;
-    const base = baseIso ? new Date(baseIso + 'T12:00:00') : new Date(Date.now() + 30 * 86400000);
-    base.setDate(base.getDate() - diasAntes);
-    const iso = base.toISOString().slice(0, 10);
-    form.elements.dataSaldo.value = iso;
-    if (!form.elements.dataCredenciais.value) {
-      form.elements.dataCredenciais.value = iso;
+// 7. Chips de entrada rápida e forma de pagamento
+document.querySelectorAll('[data-chip-entrada]').forEach((chip) => {
+  chip.addEventListener('click', () => {
+    const pct = Number(chip.dataset.chipEntrada);
+    const total = Number(form.elements.valorTotal.value) || 0;
+    if (pct === 0) {
+      form.elements.temEntrada.checked = false;
+      form.elements.entrada.value = 0;
+    } else {
+      form.elements.temEntrada.checked = true;
+      form.elements.entrada.value = (Math.round(total * pct) / 100).toFixed(2).replace(/\.00$/, '');
+      if (pct === 100) form.elements.entradaPaga.checked = true;
     }
     atualizar();
   });
 });
 
-document.getElementById('btn-igualar-credenciais').addEventListener('click', () => {
+document.querySelectorAll('[data-chip-forma]').forEach((chip) => {
+  chip.addEventListener('click', () => {
+    form.elements.formaEntrada.value = chip.dataset.chipForma;
+    atualizar();
+  });
+});
+
+// 8. Atalhos de datas e cidades
+document.querySelectorAll('[data-atalho-saldo]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const diasAntes = Number(btn.dataset.atalhoSaldo || 0);
+    const baseIso = form.elements.dataEvento.value;
+    const base = baseIso ? new Date(`${baseIso}T12:00:00`) : new Date(Date.now() + 30 * 86400000);
+    base.setDate(base.getDate() - diasAntes);
+    const iso = base.toISOString().slice(0, 10);
+    form.elements.dataSaldo.value = iso;
+    dataSaldoEditadaManual = true;
+    if (!form.elements.dataCredenciais.value) form.elements.dataCredenciais.value = iso;
+    atualizar();
+  });
+});
+
+document.getElementById('btn-igualar-credenciais')?.addEventListener('click', () => {
   if (form.elements.dataSaldo.value) {
     form.elements.dataCredenciais.value = form.elements.dataSaldo.value;
     atualizar();
@@ -1095,12 +1733,12 @@ document.querySelectorAll('[data-cidade]').forEach((btn) => {
   });
 });
 
-document.getElementById('btn-assinatura-hoje').addEventListener('click', () => {
+document.getElementById('btn-assinatura-hoje')?.addEventListener('click', () => {
   form.elements.dataAssinatura.value = new Date().toISOString().slice(0, 10);
   atualizar();
 });
 
-// 6. Adicionar pessoas, salvar, PDF e WhatsApp
+// 9. Pessoas, ações principais e formulário
 document.querySelectorAll('[data-add]').forEach((btn) => {
   btn.addEventListener('click', () => {
     criarPessoa(btn.dataset.add, PESSOA_VAZIA);
@@ -1112,69 +1750,88 @@ form.addEventListener('input', atualizar);
 form.addEventListener('change', atualizar);
 form.addEventListener('submit', (e) => { e.preventDefault(); gerar(); });
 
-['btn-pdf', 'btn-pdf-2', 'btn-pdf-mobile', 'btn-pdf-etapa6'].forEach((id) => {
-  const el = document.getElementById(id);
-  if (el) el.addEventListener('click', gerar);
+['btn-pdf', 'btn-pdf-2', 'btn-pdf-etapa4', 'btn-resultado-baixar-pdf'].forEach((id) => {
+  document.getElementById(id)?.addEventListener('click', gerar);
 });
 
-document.getElementById('btn-zap-topo').addEventListener('click', () => copiarResumoZap('txt-zap-topo'));
-document.getElementById('btn-zap-etapa6').addEventListener('click', () => copiarResumoZap('txt-zap-etapa6'));
-const btnPlanilhaEtapa6 = document.getElementById('btn-planilha-etapa6');
-if (btnPlanilhaEtapa6) {
-  btnPlanilhaEtapa6.addEventListener('click', () => registrarContratoNaPlanilha(ultimosDados || lerDados(), { automatico: false }));
-}
-
-// Abas do celular (Passos / Contrato).
-document.querySelectorAll('.aba').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    document.body.dataset.aba = btn.dataset.aba;
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  });
-});
+document.getElementById('btn-autentique-etapa4')?.addEventListener('click', gerarContratoAutentique);
+document.getElementById('btn-zap-topo')?.addEventListener('click', () => copiarResumoZap('txt-zap-topo'));
+document.getElementById('btn-zap-etapa4')?.addEventListener('click', () => copiarResumoZap('txt-zap-etapa4'));
+document.getElementById('btn-planilha-etapa4')?.addEventListener('click', () => registrarContratoNaPlanilha(ultimosDados || lerDados(), { automatico: false }));
 
 function carregarExemplo() {
   const tipoAtual = form.elements.tipoContrato.value || 'casamento';
   const exemploEscolhido = EXEMPLOS_POR_MODALIDADE[tipoAtual] || EXEMPLOS_POR_MODALIDADE.casamento;
   const atuais = lerPessoas('contratados').filter((p) => p.nome);
+  dataSaldoEditadaManual = true;
   aplicarDados(Object.assign({}, lerDados(), exemploEscolhido, {
     contratados: atuais.length ? atuais : CONTRATADOS_PADRAO,
   }));
   atualizar();
+  mostrarToast('Exemplo carregado!', 'ok');
 }
 
 function limparTudo() {
-  if (!confirm('Limpar todos os dados preenchidos? Os dados fixos dos contratados (Luis e Raiany) serão mantidos.')) return;
+  if (!confirm('Começar um contrato novo? Os dados da equipe (Luis e Raiany) e a configuração do Autentique serão mantidos.')) return;
   const contratadosSalvos = lerPessoas('contratados').filter((p) => p.nome);
   localStorage.removeItem(CHAVE);
   localStorage.removeItem(CHAVE_LEGADA);
+  dataSaldoEditadaManual = false;
+  document.getElementById('card-resultado-autentique')?.classList.add('oculto');
+  definirFeedback('status-planilha-envio', '', '');
+  definirFeedback('feedback-colar-zap', '', '');
   aplicarDados({
     tipoContrato: 'casamento',
     titulo: MODALIDADES.casamento.titulo,
     servico: 'Story Maker',
     eventoDescricao: 'no casamento',
+    localAssinatura: 'Campos Gerais/MG',
     dataAssinatura: new Date().toISOString().slice(0, 10),
+    temEntrada: true,
+    entradaPaga: true,
+    valorTotal: 660,
+    entrada: 200,
     contratantes: [PESSOA_VAZIA],
     contratados: contratadosSalvos.length ? contratadosSalvos : CONTRATADOS_PADRAO,
   });
-  irParaPasso(1);
+  irParaPasso(1, { abaForm: true });
   atualizar();
 }
 
-document.getElementById('btn-exemplo').addEventListener('click', carregarExemplo);
-document.getElementById('btn-limpar').addEventListener('click', limparTudo);
+document.getElementById('btn-exemplo')?.addEventListener('click', carregarExemplo);
+document.getElementById('btn-limpar')?.addEventListener('click', limparTudo);
+document.getElementById('btn-limpar-mobile')?.addEventListener('click', limparTudo);
+document.getElementById('btn-resultado-novo')?.addEventListener('click', limparTudo);
 document.querySelectorAll('[data-acao="exemplo"]').forEach((b) => b.addEventListener('click', carregarExemplo));
 document.querySelectorAll('[data-acao="limpar"]').forEach((b) => b.addEventListener('click', limparTudo));
 
 // ------------------------------------------------------------------- Início
 
+const importado = importarConfiguracaoDoHash();
 const salvo = carregar();
+
 if (salvo) {
+  if (importado.importado && importado.contratados) {
+    salvo.contratados = importado.contratados;
+  }
+  if (!salvo.localAssinatura) salvo.localAssinatura = 'Campos Gerais/MG';
+  if (!salvo.dataAssinatura) salvo.dataAssinatura = new Date().toISOString().slice(0, 10);
+  dataSaldoEditadaManual = Boolean(salvo.dataSaldo);
   aplicarDados(salvo);
 } else {
   criarPessoa('contratantes', PESSOA_VAZIA);
-  CONTRATADOS_PADRAO.forEach((p) => criarPessoa('contratados', Object.assign({}, PESSOA_VAZIA, p)));
+  const equipe = (importado.importado && importado.contratados) ? importado.contratados : CONTRATADOS_PADRAO;
+  equipe.forEach((p) => criarPessoa('contratados', Object.assign({}, PESSOA_VAZIA, p)));
+  form.elements.localAssinatura.value = 'Campos Gerais/MG';
   form.elements.dataAssinatura.value = new Date().toISOString().slice(0, 10);
   aplicarModalidadeNaUI('casamento', { atualizarTextosModalidade: true });
 }
-inicializarConfigPlanilha();
+
+inicializarConfigIntegracao();
 atualizar();
+
+if (importado.importado) {
+  mostrarToast('Autentique e Planilha conectados neste celular!', 'ok');
+} else if (importado.erro) {
+  mostrarToast(importado.erro, 'erro');
+}
