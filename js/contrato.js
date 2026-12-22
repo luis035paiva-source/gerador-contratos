@@ -5,8 +5,8 @@
 // ou Personalizado): o que não se aplica ao caso não entra no documento, e a
 // numeração (romana nas cláusulas, decimal nos itens) é recalculada.
 
-import { numeroPorExtenso, moedaComExtenso, formatarMoeda, dataPorExtenso, dataCurta, numComExtenso, formatarHora } from './extenso.js?v=7';
-import { situacoes, formatarPct, MODALIDADES, tipoDocumento } from './regras.js?v=7';
+import { numeroPorExtenso, moedaComExtenso, formatarMoeda, dataPorExtenso, dataCurta, numComExtenso, formatarHora } from './extenso.js?v=8';
+import { situacoes, formatarPct, MODALIDADES, tipoDocumento } from './regras.js?v=8';
 
 const ROMANOS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X',
   'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX'];

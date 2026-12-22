@@ -4,7 +4,7 @@
 // Tudo trafega via Google Apps Script Web App para manter a chave do Autentique
 // fora do repositório público no GitHub Pages.
 
-import { MODALIDADES } from './regras.js?v=7';
+import { MODALIDADES } from './regras.js?v=8';
 
 export const PLANILHA_URL_OFICIAL = 'https://docs.google.com/spreadsheets/d/1GyDgEjisF0C_HRsIbfTwyLWa1eIT5gc5hXEmn9pQffU/edit';
 const CHAVE_CONFIG_PLANILHA = 'gerador-contratos:planilha:v1';
@@ -177,6 +177,7 @@ export async function enviarParaAutentiqueEPlanilha(d, opcoes, cfg) {
     nomeArquivo: opcoes.nomeArquivo || 'contrato.pdf',
     nomeDocumento: opcoes.nomeDocumento || 'Contrato Story Maker',
     signatarios: opcoes.signatarios || [],
+    totalPaginas: opcoes.totalPaginas || 1,
     enviarEmail: Boolean(config.notificarEmailAutentique),
     registroPlanilha: registrarPlanilha ? montarRegistroPlanilha(d) : null,
   };

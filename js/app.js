@@ -4,10 +4,10 @@
 // - Integração direta com Autentique API v2 + Planilha "Serviços - Essencel"
 // - Link mágico de ativação (#conectar=...) para celular da Raiany
 
-import { montarContrato, cabecalhoPdf, nomeArquivo, listaClausulas, resumoWhatsApp, montarMensagemWhatsAppLink } from './contrato.js?v=7';
-import { gerarPdf, gerarPdfBase64 } from './pdf.js?v=7';
-import { formatarMoeda, dataCurta, formatarHora } from './extenso.js?v=7';
-import { analisar, situacoes, formatarPct, NIVEIS, MODALIDADES, calcularDuracaoHoras, documentoValido, tipoDocumento } from './regras.js?v=7';
+import { montarContrato, cabecalhoPdf, nomeArquivo, listaClausulas, resumoWhatsApp, montarMensagemWhatsAppLink } from './contrato.js?v=8';
+import { gerarPdf, gerarPdfBase64, obterPosicoesAssinatura } from './pdf.js?v=8';
+import { formatarMoeda, dataCurta, formatarHora } from './extenso.js?v=8';
+import { analisar, situacoes, formatarPct, NIVEIS, MODALIDADES, calcularDuracaoHoras, documentoValido, tipoDocumento } from './regras.js?v=8';
 import {
   carregarConfigPlanilha,
   salvarConfigPlanilha,
@@ -18,7 +18,7 @@ import {
   carregarCodigoAppsScript,
   gerarLinkAtivacaoCelular,
   importarConfiguracaoDoHash,
-} from './planilha.js?v=7';
+} from './planilha.js?v=8';
 
 const CHAVE = 'gerador-contratos:v3';
 const CHAVE_LEGADA = 'gerador-contratos:v2';
@@ -1285,6 +1285,15 @@ function renderizarResultadoAutentique(d, autentiqueRes, planilhaRes) {
   }, 80);
 }
 
+function normalizarNomeBusca(v) {
+  return String(v || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 async function gerarContratoAutentique() {
   const d = ultimosDados || lerDados();
   const cfg = carregarConfigPlanilha();
@@ -1326,6 +1335,37 @@ async function gerarContratoAutentique() {
   try {
     const doc = gerarPdf(montarContrato(d), { cabecalho: cabecalhoPdf(d) });
     const pdfBase64 = gerarPdfBase64(doc);
+    const posicoes = obterPosicoesAssinatura(doc);
+    const totalPaginas = typeof doc.getNumberOfPages === 'function' ? doc.getNumberOfPages() : 1;
+    const usadasPos = new Set();
+
+    const signatariosComPosicao = signatarios.map((sig, idx) => {
+      const alvoNome = normalizarNomeBusca(sig.nome);
+      let posEncontrada = null;
+      for (let j = 0; j < posicoes.length; j++) {
+        if (usadasPos.has(j)) continue;
+        if (normalizarNomeBusca(posicoes[j].nome) === alvoNome) {
+          posEncontrada = posicoes[j];
+          usadasPos.add(j);
+          break;
+        }
+      }
+      const position = posEncontrada
+        ? {
+            x: posEncontrada.x,
+            y: posEncontrada.y,
+            z: posEncontrada.z,
+            element: 'SIGNATURE',
+          }
+        : {
+            x: '9.5',
+            y: Math.min(86, 62 + idx * 10).toFixed(1),
+            z: totalPaginas,
+            element: 'SIGNATURE',
+          };
+      return Object.assign({}, sig, { positions: [position] });
+    });
+
     const arquivo = nomeArquivo(d);
     const mod = MODALIDADES[d.tipoContrato || 'casamento'] || MODALIDADES.casamento;
     const primeiroNome = ((d.contratantes || []).find((p) => p.nome) || {}).nome || 'Cliente';
@@ -1336,7 +1376,8 @@ async function gerarContratoAutentique() {
       pdfBase64,
       nomeArquivo: arquivo,
       nomeDocumento,
-      signatarios,
+      totalPaginas,
+      signatarios: signatariosComPosicao,
       registrarPlanilha: cfg.enviarAoGerarPdf !== false,
     }, cfg);
 

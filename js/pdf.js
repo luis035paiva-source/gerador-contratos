@@ -102,6 +102,7 @@ export function gerarPdf(blocos, opcoes) {
 
   let pagina = 1;
   let y = 0;
+  const assinaturasPosicoes = [];
 
   function desenharCabecalho() {
     doc.setFont(FONTE, 'bold');
@@ -203,20 +204,35 @@ export function gerarPdf(blocos, opcoes) {
         y += 3;
         break;
       case 'assinatura': {
-        garantirEspaco(20);
-        y += 10;
+        garantirEspaco(28);
+        y += 16;
+        const xPct = Math.max(5, Math.min(70, (MARGEM_ESQ / larguraPagina) * 100));
+        const yPct = Math.max(4, Math.min(90, ((y - 13) / alturaPagina) * 100));
+        assinaturasPosicoes.push({
+          nome: String(bloco.x || ''),
+          sub: String(bloco.sub || ''),
+          x: xPct.toFixed(1),
+          y: yPct.toFixed(1),
+          z: pagina,
+        });
         doc.setDrawColor(0);
         doc.setLineWidth(0.3);
         const larguraLinha = Math.min(110, larguraUtil);
         doc.line(MARGEM_ESQ, y, MARGEM_ESQ + larguraLinha, y);
         y += 4.5;
-        paragrafo(`${bloco.x} - ${bloco.sub}`, { tamanho: 9.5, negrito: true, justificar: false, espacoDepois: 2 });
+        paragrafo(`${bloco.x} - ${bloco.sub}`, { tamanho: 9.5, negrito: true, justificar: false, espacoDepois: 3.5 });
         break;
       }
     }
   });
 
+  doc.__assinaturasPosicoes = assinaturasPosicoes;
   return doc;
+}
+
+// Retorna as posições exatas (em %) das linhas de assinatura para o Autentique.
+export function obterPosicoesAssinatura(doc) {
+  return Array.isArray(doc?.__assinaturasPosicoes) ? doc.__assinaturasPosicoes : [];
 }
 
 // Extrai o PDF em base64 puro (sem prefixo data:...) para envio ao Autentique.

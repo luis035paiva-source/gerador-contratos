@@ -1,5 +1,5 @@
 /**
- * Integração v2.0 — Gerador de Contratos Essencel
+ * Integração v2.1 — Gerador de Contratos Essencel
  * Conecta o Gerador de Contratos diretamente ao:
  *   1. Autentique API v2 (cria o documento em PDF e devolve links curtos de assinatura)
  *   2. Planilha "Serviços - Essencel" (Google Sheets, aba "Serviços", colunas A:N)
@@ -332,13 +332,28 @@ function criarDocumentoAutentique(apiKey, opts) {
 
   // Por padrão enviamos apenas `name` + `action: 'SIGN'` para que o Autentique
   // gere links diretos (`short_link`) na hora sem depender de e-mail válido.
-  const signersInput = signatariosReq.map((s) => {
+  const signersInput = signatariosReq.map((s, idx) => {
     const item = {
       name: String(s.nome).trim(),
       action: 'SIGN',
     };
     if (enviarEmail && emailPareceValido(s.email)) {
       item.email = String(s.email).trim();
+    }
+    if (Array.isArray(s.positions) && s.positions.length) {
+      item.positions = s.positions.map((pos) => ({
+        x: String(pos.x),
+        y: String(pos.y),
+        z: Math.max(1, parseInt(pos.z, 10) || 1),
+        element: String(pos.element || 'SIGNATURE'),
+      }));
+    } else {
+      item.positions = [{
+        x: '9.5',
+        y: String(Math.min(86, 60 + idx * 10).toFixed(1)),
+        z: Math.max(1, parseInt(opts.totalPaginas, 10) || 1),
+        element: 'SIGNATURE',
+      }];
     }
     return item;
   });
@@ -516,7 +531,7 @@ function doGet(e) {
     const apiKey = getAutentiqueKey();
     const resposta = {
       ok: true,
-      versao: '2.0',
+      versao: '2.1',
       planilha: ss.getName(),
       aba: NOME_ABA,
       totalRegistros,
