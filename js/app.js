@@ -878,13 +878,10 @@ function sincronizarListaSignatarios(d) {
   const contratantes = (d.contratantes || []).filter((p) => p && p.nome);
   const contratados = (d.contratados || []).filter((p) => p && p.nome);
 
-  // Padrão: Raiany marcada (ou primeiro contratado se não houver Raiany)
+  // Padrão: todos os profissionais da equipe (Luis e Raiany) já marcados
   if (!selecionadosAutentique.contratados) {
     const set = new Set();
-    const temRaiany = contratados.some((p) => /raiany/i.test(p.nome));
-    contratados.forEach((p, idx) => {
-      if (temRaiany ? /raiany/i.test(p.nome) : idx === 0) set.add(idx);
-    });
+    contratados.forEach((_, idx) => set.add(idx));
     selecionadosAutentique.contratados = set;
   }
 
